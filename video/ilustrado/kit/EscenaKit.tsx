@@ -9,11 +9,12 @@ import { rampa, latido, primero } from "../motor/animacion";
 import type { DisparosEscena } from "../motor/plan";
 import { seTocan, type Rect } from "../motor/geometria";
 import { PAREDES, VERBOS_PERSONAJE, type Expresion, type Pose } from "./catalogoKit";
-import { ID_TODOS, aIsla, casillaHuecoEnIsla, centroDePaso, enCamino, rectCabezaTorso, hashTexto, rectElemento, rectPersonaje, type ComposicionUbicada, type PersonajeUbicado } from "./composicion";
-import { BOLSA, CAJA, CELULAR, HELADO, TORTA, VENTANA_COCINA_X, coloresEntorno } from "./dibujoLugares";
+import { ID_TODOS, aIsla, casillaHuecoEnIsla, centroDePaso, destinoDeVuelo, enCamino, rectCabezaTorso, hashTexto, rectElemento, rectPersonaje, type ComposicionUbicada, type PersonajeUbicado } from "./composicion";
+import { AFUERA_DE_NOCHE, BOLSA, CAJA, CELULAR, HELADO, TORTA, VENTANA_COCINA_X, coloresEntorno } from "./dibujoLugares";
+import { BILLETERA, BILLETES, CAJA_REGISTRADORA, CAPA_NOCHE, CREMA, HORNO, LABIAL, MONEDAS, POSTRE, TRIPODE } from "./dibujoTanda3";
 import { CARTELERA, DIBUJO, DULCES, SALON, VENTANA_SALON, Y_LINEAS_PISO, casillaCartelera } from "./dibujoObjetos";
 import { oscurecer, aclarar, type Cara } from "./dibujoPersonaje";
-import { clave, motivoDe, motivosCartelera, type ImagenesKit, type ImagenPieza } from "./piezas";
+import { clave, esNoche, motivoDe, motivosCartelera, type ImagenesKit, type ImagenPieza } from "./piezas";
 import { ANGOSTO_CAMINANDO, aperturaPuerta, caminataEn, presenciaDe, rectEnPresencia } from "./presencia";
 import { PUERTAS } from "./dibujoLugares";
 import { apunteHacia, conVueltasAParado, estadoPose, poseEnCuadro, posicionMano, type AngulosBrazo, type CambioPose, type EstadoPose } from "./poses";
@@ -24,7 +25,11 @@ export type ObjetivosKit = { accion: string; cuadro: number; objetivo: string }[
 // vista: lo que ve la cámara, en coordenadas de la isla. Lo que queda fuera
 // (con margen, por brazos y objetos que se salen) no se dibuja: cada <img>
 // cuesta en el render del navegador (meta <= 5 s por segundo de video).
-export type PropsEscenaKit = { cu: ComposicionUbicada; frame: number; fps: number; d: DisparosEscena; imagenes: ImagenesKit; objetivos?: ObjetivosKit; vista?: Rect };
+// mirada: hacia dónde mira cada personaje en un cuadro (-1 izquierda de la
+// pantalla, 1 derecha), si quien dibuja la decide (el cartel de la pregunta:
+// la protagonista mira una opción y la otra).
+export type MiradaKit = (id: string, frame: number) => number | undefined;
+export type PropsEscenaKit = { cu: ComposicionUbicada; frame: number; fps: number; d: DisparosEscena; imagenes: ImagenesKit; objetivos?: ObjetivosKit; vista?: Rect; mirada?: MiradaKit };
 const MARGEN_VISTA = 260;
 
 // La pose y la expresión empiezan un poco antes de la palabra (se ve
@@ -115,7 +120,7 @@ export function tapanCaras(cu: ComposicionUbicada, disparos: DisparosEscena, obj
   for (const u of cu.personajes) {
     const e = estados.get(u)!;
     const brazos = [...segmentosBrazo(u, e, "mira"), ...segmentosBrazo(u, e, "otro")];
-    const enMano = cu.objetos.filter((o) => o.obj.en_mano_de === u.per.id && o.obj.tipo !== "cartelera" && !d[`${o.obj.id}.va_al_hueco`]?.some((c) => c <= frame));
+    const enMano = cu.objetos.filter((o) => o.obj.en_mano_de === u.per.id && o.obj.tipo !== "cartelera" && !["va_al_hueco", ...VERBOS_DE_VUELO].some((v) => d[`${o.obj.id}.${v}`]?.some((c) => c <= frame)));
     const rects = enMano
       .filter((o) => esDeMano(o.obj.tipo))
       .map((o) => {
@@ -242,7 +247,7 @@ export function margenDentro(r: Rect, v: Rect): number {
   return Math.max(0, Math.min(1, m / 40));
 }
 
-function Personaje({ u, cu, frame, fps, d, imagenes, objetivos, atenciones, vista }: { u: PersonajeUbicado; cu: ComposicionUbicada; frame: number; fps: number; d: DisparosEscena; imagenes: ImagenesKit; objetivos?: ObjetivosKit; atenciones: Atencion[]; vista?: Rect }) {
+function Personaje({ u, cu, frame, fps, d, imagenes, objetivos, atenciones, vista, miradaForzada }: { u: PersonajeUbicado; cu: ComposicionUbicada; frame: number; fps: number; d: DisparosEscena; imagenes: ImagenesKit; objetivos?: ObjetivosKit; atenciones: Atencion[]; vista?: Rect; miradaForzada?: MiradaKit }) {
   const { p, aspecto: a } = u;
   const { expresiones } = cambiosDe(d, u, cu, objetivos);
   const { e } = estadoEnCuadro(u, cu, d, objetivos ?? [], frame, fps);
@@ -260,7 +265,7 @@ function Personaje({ u, cu, frame, fps, d, imagenes, objetivos, atenciones, vist
   const ojos = parpadea ? "cerrados" : "abiertos";
   const respira = Math.sin((frame + h) / 18) * 0.012;
   // Distraído (aburrido): mira para el lado contrario a lo que pasa y baja la cabeza.
-  const gAtento = mirada(u, cu, atenciones, frame);
+  const gAtento = miradaForzada?.(u.per.id, frame) ?? mirada(u, cu, atenciones, frame);
   const distraido = expresion === "aburrido" ? (previa === "aburrido" ? 1 : mezcla) : previa === "aburrido" ? 1 - mezcla : 0;
   // El distraído mira por la ventana (si el lugar tiene) o para el otro lado.
   const cabezaX = aIsla(u, u.p.cabeza.cx, u.p.cabeza.cy).x;
@@ -419,6 +424,12 @@ const FORMA_EN_MANO = {
   caja: { ...CAJA, ax: 0.5, ay: 0.5, k: 0.85 },
   bolsa: { ...BOLSA, ax: 0.5, ay: 40 / BOLSA.alto, k: 0.85 },
   celular: { ...CELULAR, ax: 0.5, ay: 0.5, k: 0.9 },
+  postre: { ...POSTRE, ax: 0.5, ay: 0.6, k: 0.9 },
+  crema: { ...CREMA, ax: 0.5, ay: 0.55, k: 0.85 },
+  labial: { ...LABIAL, ax: 0.5, ay: 0.65, k: 0.9 },
+  billetes: { ...BILLETES, ax: 0.5, ay: 0.5, k: 0.9 },
+  monedas: { ...MONEDAS, ax: 0.5, ay: 0.64, k: 0.8 },
+  billetera: { ...BILLETERA, ax: 0.5, ay: 0.5, k: 0.85 },
 } as const;
 type DeMano = keyof typeof FORMA_EN_MANO;
 const esDeMano = (t: string): t is DeMano => t in FORMA_EN_MANO;
@@ -440,6 +451,19 @@ function objetoEnMano(u: PersonajeUbicado, tipo: DeMano, cu: ComposicionUbicada,
     if (!caras.some((cara) => rectTocaCara(rectEnMano(tipo, c, escala), cara))) return { c, escala, atras };
   }
   return { c: c0, escala, atras };
+}
+
+// Objetos que vuelan a otro (la plata a la billetera, la torta a la caneca).
+const VERBOS_DE_VUELO = ["se_guardan", "a_la_basura"] as const;
+const CUADROS_VUELO_OBJETO = 22;
+// Si un objeto que ya voló vuelve a volar, reaparece este tanto antes.
+const REAPARECE_ANTES = 24;
+// Cuántos cuadros duran los corazones que suben, el sacudón y la caída.
+const CUADROS_CORAZONES = 75;
+const CUADROS_SACUDON = 30;
+const CUADROS_CAIDA = 16;
+function ultimoAntes(cuadros: number[] | undefined, frame: number): number | undefined {
+  return (cuadros ?? []).filter((c) => c <= frame).at(-1);
 }
 
 const aparicion = (frame: number, visible: boolean, aparece: number | undefined) => (visible && aparece === undefined ? 1 : rampa(frame, aparece, 10));
@@ -534,13 +558,14 @@ function Entorno({ cu }: { cu: ComposicionUbicada }) {
 // afuera) y la hoja que gira en su bisagra (izquierda). Cerrada no se
 // dibuja: es la del fondo.
 function PuertaAbierta({ cu, d, frame, imagenes }: { cu: ComposicionUbicada; d: DisparosEscena; frame: number; imagenes: ImagenesKit }) {
+  const afuera = (p: { afuera: string }) => (esNoche(cu) ? AFUERA_DE_NOCHE : p.afuera);
   const puerta = PUERTAS[cu.c.fondo];
   const hoja = imagenes[clave.hojaPuerta(cu)];
   const a = aperturaPuerta(cu, d, frame);
   if (!puerta || !hoja || a <= 0) return null;
   return (
     <div style={{ position: "absolute", left: puerta.x, top: puerta.y, width: puerta.ancho, height: puerta.alto }}>
-      <div style={{ position: "absolute", inset: 0, background: puerta.afuera }} />
+      <div style={{ position: "absolute", inset: 0, background: afuera(puerta) }} />
       <Img img={hoja} estilo={{ transformOrigin: "0 50%", transform: `scaleX(${1 - 0.82 * a})` }} />
       {/* El canto de la hoja abierta, más oscuro (sin box-shadow: el render del navegador no lo dibuja). */}
       <div style={{ position: "absolute", top: 0, height: puerta.alto, left: puerta.ancho * (1 - 0.82 * a) - 12 * a, width: 12 * a, background: "rgba(40,30,20,0.35)" }} />
@@ -548,7 +573,7 @@ function PuertaAbierta({ cu, d, frame, imagenes }: { cu: ComposicionUbicada; d: 
   );
 }
 
-export function EscenaKit({ cu, frame, fps, d: disparos, imagenes, objetivos, vista }: PropsEscenaKit) {
+export function EscenaKit({ cu, frame, fps, d: disparos, imagenes, objetivos, vista, mirada: miradaForzada }: PropsEscenaKit) {
   const seVe = (r: Rect | null | undefined) => !vista || !r || seTocan(r, vista, MARGEN_VISTA);
   const fondo = imagenes[clave.fondo(cu)];
   const hueco = casillaHuecoEnIsla(cu);
@@ -610,17 +635,53 @@ export function EscenaKit({ cu, frame, fps, d: disparos, imagenes, objetivos, vi
     let rot = 0;
     // El celular vibra.
     for (const v of d[`${id}.vibra`] ?? []) if (frame >= v && frame < v + 20) rot = Math.sin((frame - v) * 2.2) * 9;
-    const volando = vuelo?.obj.id === id && hueco !== null && tVuelo > 0;
+    let volando = vuelo?.obj.id === id && hueco !== null && tVuelo > 0;
     if (volando && hueco) {
       const destino = { x: hueco.x + hueco.ancho / 2, y: hueco.y + hueco.alto / 2 };
       c = { x: c.x + (destino.x - c.x) * tVuelo, y: c.y + (destino.y - c.y) * tVuelo - Math.sin(tVuelo * Math.PI) * 220 };
       escala = escalaObjeto + (hueco.ancho / img.ancho - escalaObjeto) * tVuelo;
       rot = Math.sin(tVuelo * Math.PI) * 12;
     }
+    // La plata que se guarda y lo que va a la basura: vuela en arco hasta su
+    // destino, se achica y desaparece adentro.
+    let opacidadVuelo = 1;
+    const vuelos = VERBOS_DE_VUELO.flatMap((verbo) => (d[`${id}.${verbo}`] ?? []).map((c) => ({ c, verbo }))).sort((x, y) => x.c - y.c);
+    const vueloActual = vuelos.filter((v) => v.c <= frame).at(-1);
+    if (vueloActual) {
+      const t = rampa(frame, vueloActual.c, CUADROS_VUELO_OBJETO);
+      if (t >= 1) {
+        // Ya entró en su destino. Si vuelve a volar más adelante (otra frase
+        // lo guarda de nuevo), reaparece en su lugar un momento antes.
+        const proximo = vuelos.find((v) => v.c > frame);
+        opacidadVuelo = proximo ? rampa(frame, proximo.c - REAPARECE_ANTES, 10) : 0;
+      } else {
+        const destino = puntoDeLlegada(cu, id, vueloActual.verbo, d, objetivos ?? [], frame, fps);
+        if (destino) {
+          c = { x: c.x + (destino.x - c.x) * t, y: c.y + (destino.y - c.y) * t - Math.sin(t * Math.PI) * 260 };
+          escala = escala * (1 - 0.6 * t);
+          rot = t * 200;
+          opacidadVuelo = t > 0.8 ? 1 - (t - 0.8) / 0.2 : 1;
+          volando = true;
+        }
+      }
+    }
+    if (opacidadVuelo <= 0) continue;
+    // Las monedas caen rebotando; la billetera vacía se sacude.
+    const caen = ultimoAntes(d[`${id}.caen`], frame);
+    if (caen !== undefined && frame < caen + CUADROS_CAIDA + 10) {
+      const t = (frame - caen) / CUADROS_CAIDA;
+      c = { x: c.x, y: c.y - (t < 1 ? 520 * (1 - t) * (1 - t) : Math.abs(Math.sin(((t - 1) * Math.PI * CUADROS_CAIDA) / 10)) * 40 * (1 - (t - 1) * 1.5)) };
+    }
+    const sacude = ultimoAntes(d[`${id}.se_sacude`], frame);
+    if (sacude !== undefined && frame < sacude + CUADROS_SACUDON) rot += Math.sin((frame - sacude) * 1.7) * 16 * (1 - (frame - sacude) / CUADROS_SACUDON);
+    const imgVariante = varianteEncendida(o.obj.tipo, id, d, frame, imagenes);
     const capa = (
       <div key={id} style={{ position: "absolute", left: c.x, top: c.y, width: 0, height: 0 }}>
         {destaca > 0 && <div style={{ position: "absolute", left: (-img.ancho * escala) / 2 - 24, top: (-img.alto * escala) / 2 - 24, width: img.ancho * escala + 48, height: img.alto * escala + 48, borderRadius: 24, background: `rgba(255,255,255,${0.35 * destaca})` }} />}
-        <Img img={img} estilo={{ left: -img.ancla.x, top: -img.ancla.y, opacity: visible * (1 - salida), transformOrigin: `${img.ancla.x}px ${img.ancla.y}px`, transform: `scale(${escala}) rotate(${rot}deg)` }} />
+        <div style={{ position: "absolute", left: -img.ancla.x, top: -img.ancla.y, width: img.ancho, height: img.alto, opacity: visible * (1 - salida) * opacidadVuelo, transformOrigin: `${img.ancla.x}px ${img.ancla.y}px`, transform: `scale(${escala}) rotate(${rot}deg)` }}>
+          <Img img={imgVariante ?? img} />
+          <ExtrasDeObjeto tipo={o.obj.tipo} id={id} cu={cu} d={d} frame={frame} imagenes={imagenes} />
+        </div>
       </div>
     );
     if (volando) piso.push({ z: 1e6, nodo: capa }); // vuela por encima de todo
@@ -650,7 +711,7 @@ export function EscenaKit({ cu, frame, fps, d: disparos, imagenes, objetivos, vi
           {s && silla && <Img img={silla} estilo={{ left: s.silla.x, top: s.silla.y, width: s.silla.ancho, height: s.silla.alto }} />}
           {/* Aplaudiendo o celebrando, lo que tiene en la mano va detrás del cuerpo (si no, le tapa la cara). */}
           {manosArriba(u) && enMano.get(u.per.id)}
-          <Personaje u={u} cu={cu} frame={frame} fps={fps} d={d} imagenes={imagenes} objetivos={objetivos} atenciones={atenciones} vista={vista} />
+          <Personaje u={u} cu={cu} frame={frame} fps={fps} d={d} imagenes={imagenes} objetivos={objetivos} atenciones={atenciones} vista={vista} miradaForzada={miradaForzada} />
           {s && pupitre && <Img img={pupitre} estilo={{ left: s.pupitre.x, top: s.pupitre.y, width: s.pupitre.ancho, height: s.pupitre.alto }} />}
           {!manosArriba(u) && enMano.get(u.per.id)}
         </div>
@@ -665,6 +726,94 @@ export function EscenaKit({ cu, frame, fps, d: disparos, imagenes, objetivos, vi
       <PuertaAbierta cu={cu} d={d} frame={frame} imagenes={imagenes} />
       {capasPared}
       {piso.map((x) => x.nodo)}
+      {/* De noche: oscuro azulado con luz cálida de las lámparas, encima de todo (también de la gente). */}
+      {esNoche(cu) && <Img img={imagenes[clave.capaNoche(cu)]} estilo={{ left: CAPA_NOCHE.x, top: CAPA_NOCHE.y, width: CAPA_NOCHE.ancho, height: CAPA_NOCHE.alto }} />}
     </>
   );
+}
+
+// Dónde termina el vuelo de un objeto en este cuadro: el centro del
+// destino (si alguien lo tiene en la mano, donde está su mano ahora).
+function puntoDeLlegada(cu: ComposicionUbicada, id: string, verbo: string, d: DisparosEscena, objetivos: ObjetivosKit, frame: number, fps: number): { x: number; y: number } | null {
+  const destino = destinoDeVuelo(cu, id, verbo);
+  if (!destino) return null;
+  const duenio = destino.obj.en_mano_de ? cu.personajes.find((u) => u.per.id === destino.obj.en_mano_de) : undefined;
+  if (duenio && esDeMano(destino.obj.tipo)) return objetoEnMano(duenio, destino.obj.tipo, cu, d, objetivos, frame, fps, 1).c;
+  const r = cu.objetos.find((o) => o.obj.id === destino.obj.id)?.rect ?? destino.rect;
+  // A la caneca: por la boca (arriba); a la caja: al cajón.
+  if (destino.obj.tipo === "caneca") return { x: r.x + r.ancho / 2, y: r.y + r.alto * 0.12 };
+  if (destino.obj.tipo === "caja_registradora") return { x: r.x + r.ancho / 2, y: r.y + r.alto * 0.82 };
+  return { x: r.x + r.ancho / 2, y: r.y + r.alto / 2 };
+}
+
+// Versión encendida de un objeto (el aro de luz, los bombillos del tocador)
+// desde su acción en adelante.
+function varianteEncendida(tipo: string, id: string, d: DisparosEscena, frame: number, imagenes: ImagenesKit): ImagenPieza | undefined {
+  const desde = (verbo: string) => {
+    const c = primero(d[`${id}.${verbo}`]);
+    return c !== undefined && frame >= c;
+  };
+  if (tipo === "aro_de_luz" && desde("se_enciende")) {
+    const c = primero(d[`${id}.se_enciende`])!;
+    // Titila al prenderse.
+    if (frame - c < 8 && (frame - c) % 4 < 2) return undefined;
+    return imagenes[clave.extra("aro_encendido")];
+  }
+  if (tipo === "tocador" && desde("destaca")) return imagenes[clave.extra("tocador_encendido")];
+  return undefined;
+}
+
+// Lo que se mueve encima de un objeto, en sus coordenadas: la luz y el
+// vapor del horno, el punto rojo y los corazones del trípode, el cajón de
+// la caja registradora y la tapa de la caneca.
+function ExtrasDeObjeto({ tipo, id, cu, d, frame, imagenes }: { tipo: string; id: string; cu: ComposicionUbicada; d: DisparosEscena; frame: number; imagenes: ImagenesKit }) {
+  if (tipo === "horno") {
+    const c = primero(d[`${id}.hornea`]);
+    if (c === undefined || frame < c) return null;
+    const luz = imagenes[clave.extra("horno_luz")];
+    const v = HORNO.ventana;
+    return (
+      <>
+        {luz && <Img img={luz} estilo={{ left: v.x, top: v.y, opacity: rampa(frame, c, 12) }} />}
+        {[0, 1, 2].map((i) => {
+          const q = ((frame - c + i * 14) % 42) / 42;
+          return <div key={i} style={{ position: "absolute", left: 140 + i * 90 + Math.sin((frame + i * 20) / 8) * 12, top: 10 - q * 160, width: 60 + q * 40, height: 60 + q * 40, borderRadius: "50%", background: "#FFFFFF", opacity: 0.55 * (1 - q) * rampa(frame, c, 12) }} />;
+        })}
+      </>
+    );
+  }
+  if (tipo === "tripode") {
+    const graba = primero(d[`${id}.graba`]);
+    const sube = ultimoAntes(d[`${id}.suben_corazones`], frame);
+    const nodos: ReactNode[] = [];
+    if (graba !== undefined && frame >= graba && Math.floor((frame - graba) / 12) % 2 === 0) nodos.push(<div key="rec" style={{ position: "absolute", left: TRIPODE.pantalla.x + 30, top: 62, width: 22, height: 22, borderRadius: "50%", background: "#E53935" }} />);
+    if (sube !== undefined && frame < sube + CUADROS_CORAZONES) {
+      for (let i = 0; i < 8; i++) {
+        const t = (frame - sube - i * 6) / 40;
+        if (t < 0 || t > 1) continue;
+        const img = imagenes[clave.extra(i % 3 === 2 ? "seguidor" : "corazon")];
+        if (!img) continue;
+        const x = TRIPODE.pantalla.x + Math.sin(t * 5 + i) * 70 + (i % 2 ? 40 : -40);
+        const y = TRIPODE.pantalla.y - t * 520;
+        nodos.push(<Img key={i} img={img} estilo={{ left: x - img.ancla.x, top: y - img.ancla.y, opacity: t < 0.15 ? t / 0.15 : 1 - Math.max(0, t - 0.6) / 0.4, transform: `scale(${0.8 + 0.5 * Math.min(1, t * 3)})` }} />);
+      }
+    }
+    return <>{nodos}</>;
+  }
+  if (tipo === "caja_registradora") {
+    const c = primero(d[`${id}.se_abre`]);
+    const cajon = imagenes[clave.extra("cajon")];
+    if (c === undefined || frame < c || !cajon) return null;
+    const t = rampa(frame, c, 10);
+    return <Img img={cajon} estilo={{ left: CAJA_REGISTRADORA.cajon.x - 10, top: CAJA_REGISTRADORA.cajon.y + 4 + 46 * t }} />;
+  }
+  if (tipo === "caneca") {
+    const tapa = imagenes[clave.extra("tapa_caneca")];
+    if (!tapa) return null;
+    // La tapa se levanta un momento cuando algo cae adentro.
+    const llegadas = cu.objetos.flatMap((o) => (d[`${o.obj.id}.a_la_basura`] ?? []).map((c) => c + CUADROS_VUELO_OBJETO));
+    const abre = llegadas.reduce((acc, l) => Math.max(acc, frame >= l - 12 && frame < l + 14 ? Math.sin(((frame - (l - 12)) / 26) * Math.PI) : 0), 0);
+    return <Img img={tapa} estilo={{ left: 0, top: 6, transformOrigin: `${tapa.ancla.x}px ${tapa.ancla.y}px`, transform: `rotate(${-40 * abre}deg)` }} />;
+  }
+  return null;
 }

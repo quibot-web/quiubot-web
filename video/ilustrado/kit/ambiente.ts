@@ -24,12 +24,14 @@ export function esExtra(id: string): boolean {
 // admite: chequeo extra del que llama (el registro verifica que la cartelera
 // siga teniendo un plano limpio con el extra puesto).
 // Otros lugares (tanda 2): gente de fondo, de pie, que encaja con el lugar.
-export const MIN_PERSONAJES: Record<Exclude<ComposicionKit["fondo"], "salon">, number> = { tienda: 3, calle: 3, cocina: 2, tienda_ropa: 2 };
+export const MIN_PERSONAJES: Record<Exclude<ComposicionKit["fondo"], "salon">, number> = { tienda: 3, calle: 3, cocina: 2, tienda_ropa: 2, pasteleria: 2, tienda_belleza: 2 };
 const EXTRAS_DE: Record<Exclude<ComposicionKit["fondo"], "salon">, PersonajeKit["tipo"][]> = {
   tienda: ["cliente", "abuela", "mama", "papa", "emprendedora"],
   calle: ["cliente", "papa", "abuela", "nino", "mama"],
   cocina: ["nino", "nina"],
   tienda_ropa: ["cliente", "mama", "emprendedora"],
+  pasteleria: ["cliente", "mama", "abuela", "nina"],
+  tienda_belleza: ["cliente", "mama", "abuela"],
 };
 
 export function completarAmbiente(c: ComposicionKit, semilla: string, admite: (c: ComposicionKit) => boolean = () => true): ComposicionKit {
@@ -93,14 +95,16 @@ function completarOtroLugar(c: ComposicionKit, semilla: string, admite: (c: Comp
   // vitrina, el mostrador, el carro): se ve tapado y le roba el plano al objeto.
   const tapados = new Set<number>();
   for (const o of c.objetos) {
-    if (!o.lugar?.startsWith("piso_") || o.plano !== "frente" || !["mostrador", "vitrina", "mesa", "moto", "carro", "perchero", "mesa_ropa"].includes(o.tipo)) continue;
+    if (!o.lugar?.startsWith("piso_") || o.plano !== "frente" || !["mostrador", "vitrina", "mesa", "moto", "carro", "perchero", "mesa_ropa", "vitrina_postres", "horno", "tocador", "aro_de_luz", "tripode"].includes(o.tipo)) continue;
     const i = POSICIONES.indexOf(o.lugar.replace("piso_", "") as (typeof POSICIONES)[number]);
     for (const j of [i - 1, i, i + 1]) tapados.add(j);
   }
   // Ni delante de la puerta: por ahí entra y sale la gente (revisión de la
   // tanda 2: un extra parado en la puerta tapaba al que se iba).
   const enLaPuerta = (pos: (typeof POSICIONES)[number]) => !!PUERTAS[fondo] && Math.abs(POS_X[pos] - PUERTA_X[fondo]) < PUERTAS[fondo]!.ancho;
-  const candidatos = POSICIONES.filter((pos) => !ocupadas.has(`${pos}-fondo`) && !tapados.has(POSICIONES.indexOf(pos)) && !enLaPuerta(pos)).sort((a, b) => Number(dePieAdelante.has(a)) - Number(dePieAdelante.has(b)) || (hashTexto(a + h) % 7) - (hashTexto(b + h) % 7));
+  // Nunca justo detrás de alguien de pie adelante: se le asoma la cabeza por
+  // detrás (revisión de la tanda 3, "crear un anuncio" del episodio 1).
+  const candidatos = POSICIONES.filter((pos) => !ocupadas.has(`${pos}-fondo`) && !tapados.has(POSICIONES.indexOf(pos)) && !enLaPuerta(pos) && !dePieAdelante.has(pos)).sort((a, b) => (hashTexto(a + h) % 7) - (hashTexto(b + h) % 7));
   let actual = c;
   let n = 0;
   for (const posicion of candidatos) {

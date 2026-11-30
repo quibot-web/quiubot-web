@@ -7,7 +7,7 @@ import { agruparFaltantes } from "@/app/lib/faltantesKit";
 import type { PlanIlustrado } from "../motor/plan";
 
 const DANIELA: FichaKit = { nombre: "Daniela", tipo: "emprendedora", piel: "triguena", pelo: "castano", peinado: "rizado", ropa: "amarillo", ropa2: "azul", accesorio: "ninguno" };
-const kit = (personajes: object[]) => ({ id: "k_tienda", fondo: "tienda", personajes, objetos: [] });
+const kit = (personajes: object[], fondo = "tienda") => ({ id: "k_tienda", fondo, personajes, objetos: [] });
 
 describe("ficha de un personaje (Mis personajes)", () => {
   it("válida con los rasgos del kit; rechaza peinados de otro tipo, dos ropas iguales y bigote en una dueña", () => {
@@ -55,7 +55,7 @@ describe("solo kit: escenas completas, celular solo cuando se nombra", () => {
     { id: "e2", narracion: "Pagas un anuncio en Instagram" },
   ];
   const prota = { id: ID_PROTA, tipo: "emprendedora", posicion: "centro", plano: "frente", mira: "derecha", pose: "parado", expresion: "normal" };
-  const base = (e1: object[], e2: object[], conProta = true): PlanIlustrado => ({ composiciones: [kit(conProta ? [prota] : [])] as never, frases: [{ escena_id: "e1", acciones: e1 as never }, { escena_id: "e2", acciones: e2 as never }] });
+  const base = (e1: object[], e2: object[], conProta = true): PlanIlustrado => ({ composiciones: [kit(conProta ? [prota] : [], "pasteleria")] as never, frases: [{ escena_id: "e1", acciones: e1 as never }, { escena_id: "e2", acciones: e2 as never }] });
   const reg = (p: PlanIlustrado) => crearRegistro(p.composiciones);
 
   it("válido: lugar del kit con prota y el celular en la frase que habla del anuncio", () => {

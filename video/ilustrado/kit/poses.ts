@@ -173,6 +173,16 @@ export function estadoPose(pose: Pose, t: number, fps: number, p: Proporciones, 
       // El otro brazo, doblado frente al cuerpo (como sosteniendo una prenda).
       return { ...base, mira: { hombro: (apunte ?? 60) + vaiven, codo: 20 - vaiven, mano: "abierta" }, otro: { hombro: -8, codo: -95 - vaiven, mano: "abierta" }, inclinacion: 4 + Math.sin(t / 7) * 1.5 };
     }
+    case "pensar": {
+      // Pensando: la mano en el mentón (derecho, no apoyado como el
+      // aburrido), el otro brazo cruzado bajo el pecho sosteniendo el codo,
+      // y un golpecito del dedo en el mentón de vez en cuando.
+      const golpe = Math.max(0, Math.sin(t / 5)) ** 8 * 10;
+      const menton = brazoHacia(p, "mira", { x: p.cx + 10, y: p.cabeza.cy + p.cabeza.ry * 1.02 + p.antebrazo.mano * 0.4 + golpe });
+      const hombro = -12;
+      const cruzado = totalParaManoEn(p, hombro, -p.hombroDx * 0.2);
+      return { mira: { ...menton, mano: "senala" }, otro: { hombro, codo: cruzado - hombro, mano: "abierta" }, saltoY: 0, inclinacion: -4 + Math.sin(t / 26) * 2 };
+    }
     case "levantar_mano": {
       // Brazo arriba en diagonal (lejos de la cabeza: vertical quedaba detrás
       // de ella y parecía que se rascaba, v7), con un vaivén de "¡yo, yo!".

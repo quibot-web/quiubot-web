@@ -39,7 +39,9 @@ describe("escenario de la historia", () => {
 
   it("el rubro sale de la narración: tortas y pasteles = pastelería", () => {
     expect(escenarioDeNarracion([{ narracion: "En la vitrina quedan ocho tortas" }])?.rubro).toBe("pasteleria");
-    expect(escenarioDeNarracion([{ narracion: "Vendes cremas naturales" }])?.rubro).toBeUndefined();
+    // Tanda 3: cremas y cosméticos = belleza (su lugar y su foto de producto).
+    expect(escenarioDeNarracion([{ narracion: "Vendes cremas naturales" }])?.rubro).toBe("belleza");
+    expect(escenarioDeNarracion([{ narracion: "Tienes una ferretería en el barrio" }])?.rubro).toBeUndefined();
   });
 
   it("el chat de una tienda de ropa pregunta por la talla; sin rubro, los mensajes de siempre", () => {

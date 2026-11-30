@@ -10,6 +10,8 @@ import { colorTextoSobre } from "../../../tema";
 import { quitarGlifosFueraDeFuentes } from "../../../glifos";
 import type { PropsEscena } from "./tipos";
 import { ImagenFija } from "../../imagenesFijas";
+import { EscenaKit } from "../../kit/EscenaKit";
+import { ESCALA_PREGUNTA, MARGEN_PREGUNTA, TOPE_CABEZA_PREGUNTA, vistaDeLaPregunta } from "../../kit/pregunta";
 
 export const TAM_MONEDA = 260;
 
@@ -193,7 +195,69 @@ function Miniatura({ icono, color, t, activa }: { icono?: IconoOpcion; color: st
   );
 }
 
-export function IslaOpciones({ frame, fps, d, tema, opciones }: PropsEscena) {
+export function IslaOpciones(props: PropsEscena) {
+  const { frame, fps, d, tema, opciones, pregunta, imagenesKit } = props;
+  if (!opciones) return null;
+  // Sin protagonista (planes viejos): el cartel de siempre, solo.
+  if (!pregunta || !imagenesKit) return <CartelSolo {...props} />;
+  const aparece = primero(d.aparece);
+  const foco = aparece !== undefined && frame >= aparece ? focoDelCartel(frame, aparece, primero(d.resalta_a), primero(d.resalta_b)) : { a: 0, b: 0 };
+  const entrada = aparece !== undefined && frame >= aparece ? spring({ frame: frame - aparece, fps, config: { damping: 13 } }) : 0;
+  const comenta = primero(d.comenta);
+  const burbuja = comenta !== undefined && frame >= comenta ? spring({ frame: frame - comenta, fps, config: { damping: 11 } }) : 0;
+  const lateBurbuja = burbuja >= 1 ? 1 + 0.04 * Math.sin((frame - (comenta ?? 0)) / 6) : 1;
+  const t = aparece !== undefined ? frame - aparece : 0;
+  const colorB = tema.color_secundario === "#FFFFFF" ? tema.color_primario : oscurecerSiClaro(tema.color_secundario);
+  const { ancho } = ISLAS.opciones;
+  const { vista } = vistaDeLaPregunta(pregunta, ancho);
+  // La protagonista mira la opción que tiene el foco (A a la izquierda, B a la derecha).
+  const mira = foco.a > 0.2 ? -0.95 : foco.b > 0.2 ? 0.95 : 0;
+  const tarjeta = (letra: "A" | "B", texto: string, color: string, enfoque: number, otra: number, icono: IconoOpcion | undefined, x: number) => (
+    <div style={{ position: "absolute", left: x, top: TARJETAS.y, width: TARJETAS.ancho, height: TARJETAS.alto, borderRadius: 36, background: enfoque > 0 ? mezclar("#FFFFFF", color, 0.14 * enfoque) : "#FFFFFF", border: `${6 + 4 * enfoque}px solid ${enfoque > 0 ? color : "#E2DEEC"}`, display: "flex", flexDirection: "column", gap: 14, padding: 24, boxSizing: "border-box", opacity: (1 - 0.3 * otra) * Math.min(1, entrada * 1.4), transformOrigin: "50% 100%", transform: `scale(${(0.8 + 0.2 * entrada) * (1 + 0.05 * enfoque)})` }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ width: 96, height: 96, borderRadius: "50%", background: color, color: colorTextoSobre(color), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 64, fontWeight: 900 }}>{letra}</div>
+        <div style={{ transform: "scale(0.8)", transformOrigin: "100% 50%" }}>
+          <Miniatura icono={icono} color={color} t={t} activa={enfoque > 0.5} />
+        </div>
+      </div>
+      <div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1.12, color: "#1E1B2E" }}>{quitarGlifosFueraDeFuentes(texto)}</div>
+    </div>
+  );
+  // Burbujas de pensamiento de la cabeza a la opción que mira.
+  const cabeza = { x: ancho / 2, y: TOPE_CABEZA_PREGUNTA - 10 };
+  const destino = foco.a > foco.b ? { x: TARJETAS.xA + TARJETAS.ancho / 2, y: TARJETAS.y + TARJETAS.alto + 14 } : { x: TARJETAS.xB + TARJETAS.ancho / 2, y: TARJETAS.y + TARJETAS.alto + 14 };
+  const pensando = Math.max(foco.a, foco.b) * Math.min(1, entrada * 1.4) * (1 - burbuja);
+  return (
+    <>
+      {/* El lugar de la protagonista, que continúa alrededor de la isla. */}
+      <div style={{ position: "absolute", left: -MARGEN_PREGUNTA.x, top: -MARGEN_PREGUNTA.y, width: ancho + 2 * MARGEN_PREGUNTA.x, height: ISLAS.opciones.alto + 2 * MARGEN_PREGUNTA.y, overflow: "hidden" }}>
+        <div style={{ position: "absolute", left: 0, top: 0, width: 0, height: 0, transformOrigin: "0 0", transform: `scale(${ESCALA_PREGUNTA}) translate(${-vista.x}px, ${-vista.y}px)` }}>
+          <EscenaKit cu={pregunta} frame={frame} fps={fps} d={SIN_DISPAROS} imagenes={imagenesKit} vista={vista} mirada={(id) => (id === pregunta.personajes[0].per.id ? mira : undefined)} />
+        </div>
+      </div>
+      {[0.3, 0.55, 0.8].map((k, i) => (
+        <div key={i} style={{ position: "absolute", left: cabeza.x + (destino.x - cabeza.x) * k - (10 + i * 6), top: cabeza.y + (destino.y - cabeza.y) * k - (10 + i * 6), width: 20 + i * 12, height: 20 + i * 12, borderRadius: "50%", background: "#FFFFFF", border: "4px solid #E2DEEC", opacity: pensando }} />
+      ))}
+      {aparece !== undefined && frame >= aparece && (
+        <>
+          {tarjeta("A", opciones.a, tema.color_primario, foco.a, foco.b, opciones.iconoA, TARJETAS.xA)}
+          {tarjeta("B", opciones.b, colorB, foco.b, foco.a, opciones.iconoB, TARJETAS.xB)}
+        </>
+      )}
+      {/* Invitación a comentar. */}
+      <div style={{ position: "absolute", left: 110, width: ancho - 220, top: TARJETAS.y + TARJETAS.alto + 30, height: 150, borderRadius: 75, background: tema.color_primario, color: colorTextoSobre(tema.color_primario), display: "flex", alignItems: "center", justifyContent: "center", gap: 24, fontSize: 54, fontWeight: 900, opacity: Math.min(1, burbuja * 1.5), transform: `scale(${(0.6 + 0.4 * burbuja) * lateBurbuja})` }}>
+        <IconoBurbuja tamano={70} />
+        <span>Comenta A o B</span>
+      </div>
+    </>
+  );
+}
+// Las dos tarjetas, lado a lado arriba de la cabeza (debajo del subtítulo).
+const TARJETAS = { y: 30, alto: 400, ancho: 410, xA: 25, xB: 465 } as const;
+const SIN_DISPAROS = {};
+
+// El cartel solo (sin protagonista): A y B y la invitación a comentar.
+function CartelSolo({ frame, fps, d, tema, opciones }: PropsEscena) {
   if (!opciones) return null;
   const aparece = primero(d.aparece);
   if (aparece === undefined || frame < aparece) return null;

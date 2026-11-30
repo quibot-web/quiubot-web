@@ -13,6 +13,8 @@ import { rectPersonaje } from "../kit/composicion";
 import { CELULAR_ISLA } from "./catalogo";
 import { resolverDisparos, type Disparo, type EscenarioPlan, type PlanIlustrado } from "./plan";
 import { construirRecorrido, type Recorrido } from "./recorrido";
+import { composicionDeLaPregunta } from "../kit/pregunta";
+import type { ComposicionUbicada } from "../kit/composicion";
 
 export type CambioPantalla = { cuadro: number; pantalla: IdEscena };
 export type Viaje = { desde: { x: number; y: number }; hacia: { x: number; y: number }; cuadro: number; duracion: number };
@@ -34,6 +36,8 @@ export type ReelPreparado = {
   movimiento?: MovimientoCamara;
   // Historia narrada: los textos del cartel de opciones.
   opciones?: OpcionesCartel;
+  // La protagonista pensando, en su lugar, debajo del cartel de opciones.
+  pregunta?: ComposicionUbicada;
   escenario?: EscenarioPlan;
 };
 
@@ -104,7 +108,8 @@ export function prepararReel(tiempos: TiemposIlustrado, plan: PlanIlustrado, fps
     }
   }
   const pulsos = disparos.filter((d) => d.accion === MICRO).map((d) => d.cuadro);
-  return { linea, disparos, recorrido, tomas, camara, pantallas, viajes, pulsos, registro, puertas, movimiento: plan.variedad?.camara, opciones: plan.opciones, escenario: plan.escenario };
+  const pregunta = composicionDeLaPregunta(plan, registro, disparos, semilla);
+  return { linea, disparos, recorrido, tomas, camara, pantallas, viajes, pulsos, registro, puertas, movimiento: plan.variedad?.camara, opciones: plan.opciones, ...(pregunta ? { pregunta } : {}), escenario: plan.escenario };
 }
 
 // Lo que el reel muestra en un cuadro (lo usan el render, el control de

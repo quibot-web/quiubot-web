@@ -7,7 +7,7 @@
 // (aplicarElenco): así es la misma persona en todos los episodios sin
 // depender de que la IA obedezca.
 import { z } from "zod";
-import { ACCESORIOS, COLORES_ROPA, PEINADOS, PELOS, PIELES, TIPOS_PERSONAJE, esMayor, type Accesorio, type ColorPelo, type ColorRopa, type Peinado, type Piel, type TipoPersonaje } from "./catalogoKit";
+import { ACCESORIOS, COLORES_ROPA, PEINADOS, PELOS, PIELES, TIPOS_PERSONAJE, esAdulto, esMayor, type Accesorio, type ColorPelo, type ColorRopa, type Piel, type TipoPersonaje } from "./catalogoKit";
 import { PEINADOS_POR_TIPO, hashTexto } from "./composicion";
 import type { PlanIlustrado } from "../motor/plan";
 
@@ -48,6 +48,7 @@ export const FichaKitSchema = z
     if (!PEINADOS_POR_TIPO[f.tipo].includes(f.peinado)) ctx.addIssue({ code: "custom", path: ["peinado"], message: `ese peinado no está disponible para ${TIPO_PARA_USUARIO[f.tipo]} (sí: ${PEINADOS_POR_TIPO[f.tipo].join(", ")})` });
     if (f.ropa === f.ropa2) ctx.addIssue({ code: "custom", path: ["ropa2"], message: "elige dos colores de ropa distintos" });
     if (f.accesorio === "bigote" && !["papa", "vendedor", "emprendedor", "abuelo", "cliente"].includes(f.tipo)) ctx.addIssue({ code: "custom", path: ["accesorio"], message: "el bigote solo está disponible para personajes hombres adultos" });
+    if (f.accesorio === "delantal" && !esAdulto(f.tipo)) ctx.addIssue({ code: "custom", path: ["accesorio"], message: "el delantal solo está disponible para personajes adultos" });
   });
 export type FichaKit = z.output<typeof FichaKitSchema>;
 

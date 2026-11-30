@@ -5,10 +5,11 @@ import { conIlustracionesVigentes } from "@/video/ilustrado/motor/plan";
 // cada reintento con los problemas del anterior. Si no sale válido, el
 // reel sigue con su estilo de siempre (nunca se bloquea la pieza).
 import type { PlanIlustrado } from "@/video/ilustrado/motor/plan";
-import { ajustarPlanConTiempos, escenarioDeNarracion, rellenarRitmoPorTiempo, repararRitmoPorPalabras, validarPlanIlustrado, type OpcionesDeHistoria, repararEmocionesSinMotivo } from "@/video/ilustrado/motor/validarPlan";
+import { ajustarPlanConTiempos, arreglarFormaDeAcciones, escenarioDeNarracion, rellenarRitmoPorTiempo, repararRitmoPorPalabras, validarPlanIlustrado, type OpcionesDeHistoria, repararEmocionesSinMotivo } from "@/video/ilustrado/motor/validarPlan";
 import { construirPromptPlanIlustrado } from "@/video/ilustrado/promptPlanIlustrado";
 import { elegirVariedad, type HuellaVisual } from "@/video/ilustrado/kit/variedad";
 import { aplicarElenco, fichaDistinta, tipoDelProta, type Elenco, type FichaKit } from "@/video/ilustrado/kit/elenco";
+import { esAdulto } from "@/video/ilustrado/kit/catalogoKit";
 
 // "historial": los problemas de CADA intento (se registran todos, no solo el último).
 export type ResultadoPlanIlustrado =
@@ -41,9 +42,10 @@ export async function generarPlanIlustrado(
     // Si la forma es válida, primero se arreglan solos los huecos de
     // ritmo (micro-acciones) y recién después se valida todo.
     // Emociones sin motivo: se cambian por "quieto" en vez de rechazar el plan.
-    const sinEmocionesFalsas = repararEmocionesSinMotivo(crudo, escenas);
+    const forma = arreglarFormaDeAcciones(crudo, escenas);
+    const sinEmocionesFalsas = repararEmocionesSinMotivo(forma.plan, escenas);
     let candidato: unknown = sinEmocionesFalsas.plan;
-    let ajustes: string[] = [...sinEmocionesFalsas.ajustes];
+    let ajustes: string[] = [...forma.ajustes, ...sinEmocionesFalsas.ajustes];
     // Problemas de ritmo (huecos entre acciones o al final del reel): se arreglan solos.
     const reglas = { historial: historialVisual, opcionesDeHistoria: opciones.opcionesDeHistoria, soloKit: opciones.soloKit, conProta: opciones.soloKit };
     if (validarPlanIlustrado(candidato, escenas, reglas).every((p) => /ningún cambio/.test(p))) {
@@ -60,7 +62,12 @@ export async function generarPlanIlustrado(
       const base = { ...(candidato as PlanIlustrado), variedad: elegirVariedad(historialVisual, escenas.map((e) => e.narracion).join(" ")), ...(escenario ? { escenario } : {}) };
       // Elenco: la ficha elegida, o una nueva distinta a las de reels de
       // otras series. Solo en modo solo kit.
-      const plan = opciones.soloKit ? aplicarElenco(base, opciones.elenco ?? { prota: fichaDistinta(tipoDelProta(base) ?? "emprendedora", opciones.historialFichas ?? [], escenas.map((e) => e.narracion).join(" ")) }) : base;
+      // En una pastelería, la protagonista nueva lleva delantal.
+      const nueva = () => {
+        const f = fichaDistinta(tipoDelProta(base) ?? "emprendedora", opciones.historialFichas ?? [], escenas.map((e) => e.narracion).join(" "));
+        return escenario?.rubro === "pasteleria" && esAdulto(f.tipo) ? { ...f, accesorio: "delantal" as const } : f;
+      };
+      const plan = opciones.soloKit ? aplicarElenco(base, opciones.elenco ?? { prota: nueva() }) : base;
       return { ok: true, plan, intentos: intento, ajustes, historial };
     }
     errores = problemas;

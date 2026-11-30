@@ -1,10 +1,10 @@
 "use client";
 // "Mis personajes" (solo cuentas del reel ilustrado): el elenco de la marca
 // con el kit. Crear, editar y borrar; cada uno con su vista previa.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { TIPO_PARA_USUARIO, type FichaKit } from "@/video/ilustrado/kit/elenco";
-import { COLORES_ROPA, PIELES } from "@/video/ilustrado/kit/catalogoKit";
+import { svgRetrato } from "@/video/ilustrado/kit/dibujoPersonaje";
 
 // El editor (con el dibujo del kit) se carga solo al abrirlo.
 const EditorPersonaje = dynamic(() => import("./EditorPersonaje"), { ssr: false, loading: () => <div style={{ fontSize: 13, color: "#777" }}>Cargando editor…</div> });
@@ -77,15 +77,13 @@ export default function MisPersonajes({ personajes, onCambio, motivo }: { person
   );
 }
 
-// Miniatura liviana (sin el dibujo del kit): los colores del personaje.
+// Miniatura: la cara del personaje tal cual sale en los reels (el mismo
+// dibujo del kit, como imagen SVG; sin cargar el reproductor).
+const uriSvg = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 function Muestra({ ficha }: { ficha: FichaKit }) {
-  return (
-    <div aria-hidden style={{ width: 40, height: 56, position: "relative", flexShrink: 0 }}>
-      <div style={{ position: "absolute", left: 10, top: 2, width: 20, height: 20, borderRadius: "50%", background: PIELES[ficha.piel] }} />
-      <div style={{ position: "absolute", left: 6, top: 22, width: 28, height: 18, borderRadius: "8px 8px 2px 2px", background: COLORES_ROPA[ficha.ropa] }} />
-      <div style={{ position: "absolute", left: 9, top: 40, width: 22, height: 14, borderRadius: 2, background: COLORES_ROPA[ficha.ropa2] }} />
-    </div>
-  );
+  const src = useMemo(() => uriSvg(svgRetrato({ tipo: ficha.tipo, piel: ficha.piel, pelo: ficha.pelo, peinado: ficha.peinado, ropa: ficha.ropa, ropa2: ficha.ropa2, accesorio: ficha.accesorio })), [ficha.tipo, ficha.piel, ficha.pelo, ficha.peinado, ficha.ropa, ficha.ropa2, ficha.accesorio]);
+  // eslint-disable-next-line @next/next/no-img-element -- dibujo del kit generado en el navegador
+  return <img src={src} alt="" aria-hidden width={64} height={64} style={{ width: 64, height: 64, flexShrink: 0, borderRadius: 12, background: "#EFE3CC" }} data-prueba="retrato" />;
 }
 
 const enlace = { all: "unset", cursor: "pointer", fontSize: 12.5, fontWeight: 700, color: "#534AB7" } as const;

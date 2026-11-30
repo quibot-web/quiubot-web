@@ -2,6 +2,8 @@ import type { TemaGuion } from "../../../tema";
 import type { DisparosEscena, EscenarioPlan } from "../plan";
 import type { OpcionesCartel } from "../catalogo";
 import type { RecursosGenerados } from "../../imagenesGeneradas";
+import type { ComposicionUbicada } from "../../kit/composicion";
+import type { ImagenesKit } from "../../kit/piezas";
 
 export type PaletaIlustrada = { fondo: string; fondoProfundo: string; luz: string };
 
@@ -34,4 +36,7 @@ export type PropsEscena = {
   // Lo que se sabe por la narración (rubro, mensajes) y sus fotos ilustradas.
   escenario?: EscenarioPlan;
   fotoPrendas?: string;
+  // Cartel de opciones: la protagonista pensando en su lugar, y las piezas del kit.
+  pregunta?: ComposicionUbicada;
+  imagenesKit?: ImagenesKit;
 };

@@ -26,6 +26,9 @@ import {
   PARA_SENTARSE,
   MUEBLES,
   DE_MANO,
+  CON_SUPERFICIE,
+  SOLO_SOBRE,
+  DE_PISO,
   VEHICULOS,
   LUGARES_DE_OBJETO,
   POSICIONES,
@@ -33,6 +36,7 @@ import {
 } from "./catalogoKit";
 import { BOLSA, CAJA, CARRO, CELULAR, HELADO, MESA, MESA_ROPA, MOSTRADOR, MOTO, PERCHERO, PUERTAS, PUERTA_X, TORTA, VITRINA } from "./dibujoLugares";
 import { CARTELERA, DIBUJO, DULCES, PUPITRE, SALON, SILLA, casillaCartelera } from "./dibujoObjetos";
+import { ARO_DE_LUZ, BILLETERA, BILLETES, CAJA_REGISTRADORA, CANECA, CREMA, HORNO, LABIAL, MONEDAS, POSTRE, TOCADOR, TRIPODE, VITRINA_POSTRES } from "./dibujoTanda3";
 import type { AspectoPersonaje } from "./dibujoPersonaje";
 import { ropasDePaleta, type Variedad } from "./variedad";
 import { estadoPose, posicionMano, proporciones, topeDePose, type Proporciones } from "./poses";
@@ -44,6 +48,8 @@ export const ISLA_KIT: Record<Fondo, { ancho: number; alto: number }> = {
   cocina: { ancho: SALON.ancho, alto: SALON.alto },
   calle: { ancho: SALON.ancho, alto: SALON.alto },
   tienda_ropa: { ancho: SALON.ancho, alto: SALON.alto },
+  pasteleria: { ancho: SALON.ancho, alto: SALON.alto },
+  tienda_belleza: { ancho: SALON.ancho, alto: SALON.alto },
 };
 
 export const POS_X = { izquierda: 360, centro_izquierda: 740, centro: 1100, centro_derecha: 1460, derecha: 1840 } as const;
@@ -139,6 +145,19 @@ const TAM_BASE: Record<TipoObjeto, { ancho: number; alto: number }> = {
   mesa: MESA,
   perchero: PERCHERO,
   mesa_ropa: MESA_ROPA,
+  vitrina_postres: VITRINA_POSTRES,
+  horno: HORNO,
+  postre: POSTRE,
+  crema: CREMA,
+  labial: LABIAL,
+  tocador: TOCADOR,
+  aro_de_luz: ARO_DE_LUZ,
+  tripode: TRIPODE,
+  billetes: BILLETES,
+  monedas: MONEDAS,
+  billetera: BILLETERA,
+  caja_registradora: CAJA_REGISTRADORA,
+  caneca: CANECA,
 };
 function tamObjeto(o: ObjetoKit, plano: "frente" | "fondo" = o.plano): { ancho: number; alto: number } {
   const t = TAM_BASE[o.tipo];
@@ -190,11 +209,16 @@ function ubicarObjetos(c: ComposicionKit): ObjetoUbicado[] {
     const mueble = base.find((m) => m.obj.id === u.obj.sobre && m.rect);
     if (!mueble?.rect) return u;
     const m = mueble.rect;
-    const t = tamObjeto(u.obj, mueble.obj.plano);
     const hermanos = c.objetos.filter((o) => o.sobre === u.obj.sobre);
+    // Muchas cosas en el mismo mueble: se achican para caber sin
+    // amontonarse (ocho tortas en el mostrador de la pastelería).
+    const t0 = tamObjeto(u.obj, mueble.obj.plano);
+    const anchoTotal = hermanos.reduce((acc, o) => acc + tamObjeto(o, mueble.obj.plano).ancho, 0);
+    const k = Math.min(1, (m.ancho * 0.92) / Math.max(1, anchoTotal));
+    const t = { ancho: t0.ancho * k, alto: t0.alto * k };
     const i = hermanos.findIndex((o) => o.id === u.obj.id);
     const x = m.x + (m.ancho * (i + 1)) / (hermanos.length + 1) - t.ancho / 2;
-    const apoyo = mueble.obj.tipo === "vitrina" ? m.y + m.alto * VITRINA.repisa : m.y + 6;
+    const apoyo = mueble.obj.tipo === "vitrina" ? m.y + m.alto * VITRINA.repisa : mueble.obj.tipo === "tocador" ? m.y + m.alto * TOCADOR.mesa + 8 : m.y + 6;
     return { ...u, rect: { x, y: apoyo - t.alto, ancho: t.ancho, alto: t.alto } };
   });
 }
@@ -373,15 +397,31 @@ export function accionesDeComposicion(cu: ComposicionUbicada): Record<string, De
   for (const o of cu.objetos) {
     for (const [verbo, descripcion] of Object.entries(VERBOS_OBJETO[o.obj.tipo])) {
       if (verbo === "va_al_hueco" && !hueco) continue;
+      // Volar a otro objeto: solo si ese objeto está en la composición.
+      if (verbo === "se_guardan" && !destinoDeVuelo(cu, o.obj.id, verbo)) continue;
+      if (verbo === "a_la_basura" && !destinoDeVuelo(cu, o.obj.id, verbo)) continue;
       const r = rectElemento(cu, o.obj.id);
       if (!r) continue;
       // En la mano de alguien de pie: el plano medio de esa persona.
       const duenio = o.obj.en_mano_de ? cu.personajes.find((u) => u.per.id === o.obj.en_mano_de) : undefined;
       const base = duenio && !duenio.sentado ? planoMedio(duenio, r) : r;
-      res[`${o.obj.id}.${verbo}`] = { descripcion, foco: verbo === "va_al_hueco" && hueco ? union(base, hueco) : base };
+      const destino = verbo === "se_guardan" || verbo === "a_la_basura" ? destinoDeVuelo(cu, o.obj.id, verbo)?.rect : verbo === "suben_corazones" ? { ...r, y: r.y - 300 * (r.ancho / TRIPODE.ancho), alto: r.alto * 0.4 } : null;
+      res[`${o.obj.id}.${verbo}`] = { descripcion, foco: verbo === "va_al_hueco" && hueco ? union(base, hueco) : destino ? union(base, destino) : base };
     }
   }
   return res;
+}
+
+// A dónde vuela un objeto: "se_guardan" a la billetera o la caja
+// registradora; "a_la_basura" a la caneca (el primero que haya).
+export function destinoDeVuelo(cu: ComposicionUbicada, id: string, verbo: string): { obj: ObjetoKit; rect: Rect } | null {
+  const tipos = verbo === "se_guardan" ? ["billetera", "caja_registradora"] : verbo === "a_la_basura" ? ["caneca"] : [];
+  for (const t of tipos) {
+    const o = cu.objetos.find((x) => x.obj.tipo === t && x.obj.id !== id);
+    const r = o ? rectElemento(cu, o.obj.id) : null;
+    if (o && r) return { obj: o.obj, rect: r };
+  }
+  return null;
 }
 
 // Foco de una acción, con su objetivo (ej. "la profesora señala el dibujo").
@@ -406,6 +446,11 @@ export function focoReducidoKit(cu: ComposicionUbicada, accion: string, objetivo
   const centro = cart ? zonaAlrededor({ x: cart.x + cart.ancho * 0.2, y: cart.y + cart.alto * 0.1, ancho: cart.ancho * 0.6, alto: cart.alto * 0.8 }, cart, 1, 1) : null;
   if ((verbo === "va_al_hueco" || verbo === "destaca_hueco") && hueco && cart) return [zonaAlrededor(hueco, cart, 2.4, 1.9), centro!];
   if (centro && cu.objetos.some((o) => o.obj.id === id && o.obj.tipo === "cartelera")) return [centro];
+  // Los corazones que suben: si no caben, solo el trípode (suben hasta donde se vean).
+  if (verbo === "suben_corazones") {
+    const r = rectElemento(cu, id);
+    return r ? [r] : [];
+  }
   if (objetivo) {
     const propio = accionesDeComposicion(cu)[accion]?.foco;
     return propio ? [propio] : [];
@@ -437,13 +482,14 @@ export function problemasComposicion(c: ComposicionKit): string[] {
   if (c.objetos.filter((o) => o.tipo === "cartelera").length > 1) p.push(`${c.id}: solo una cartelera por composición`);
   for (const o of c.objetos) {
     const de = (xs: readonly string[]) => xs.includes(o.tipo);
-    if ((de(MUEBLES) || de(VEHICULOS)) && !o.lugar?.startsWith("piso_")) p.push(`${c.id}: "${o.id}" (${o.tipo}) va en el piso`);
-    if ((o.en_mano_de || o.sobre) && !de(DE_MANO)) p.push(`${c.id}: "${o.id}" (${o.tipo}) no se sostiene en la mano ni va encima de un mueble`);
+    if ((de(MUEBLES) || de(VEHICULOS) || de(DE_PISO) || o.tipo === "tocador") && !o.lugar?.startsWith("piso_")) p.push(`${c.id}: "${o.id}" (${o.tipo}) va en el piso`);
+    if ((o.en_mano_de || o.sobre) && !de(DE_MANO) && !de(SOLO_SOBRE)) p.push(`${c.id}: "${o.id}" (${o.tipo}) no se sostiene en la mano ni va encima de un mueble`);
+    if (de(SOLO_SOBRE) && !o.sobre) p.push(`${c.id}: "${o.id}" (${o.tipo}) va "sobre" un mueble (mostrador, mesa o tocador)`);
     if (o.lugar?.startsWith("pared_") && o.tipo !== "cartelera" && o.tipo !== "dibujo") p.push(`${c.id}: "${o.id}" (${o.tipo}) no va en la pared`);
-    if (o.lugar?.startsWith("piso_") && de(DE_MANO) && o.tipo !== "caja" && o.tipo !== "bolsa") p.push(`${c.id}: "${o.id}" (${o.tipo}) no va en el piso: ponlo en la mano de alguien o "sobre" un mueble (mostrador, vitrina o mesa)`);
+    if (o.lugar?.startsWith("piso_") && de(DE_MANO) && o.tipo !== "caja" && o.tipo !== "bolsa") p.push(`${c.id}: "${o.id}" (${o.tipo}) no va en el piso: ponlo en la mano de alguien o "sobre" un mueble (mostrador, vitrina, mesa o tocador)`);
     if (o.sobre) {
       const m = c.objetos.find((x) => x.id === o.sobre);
-      if (!m || !["mostrador", "vitrina", "mesa"].includes(m.tipo)) p.push(`${c.id}: "${o.id}" está sobre "${o.sobre}", que no es un mostrador, una vitrina ni una mesa de la composición`);
+      if (!m || !(CON_SUPERFICIE as readonly string[]).includes(m.tipo)) p.push(`${c.id}: "${o.id}" está sobre "${o.sobre}", que no es un mostrador, una vitrina, una mesa ni un tocador de la composición`);
     }
     const lugares = LUGARES_DE_OBJETO[o.tipo];
     if (lugares && !lugares.includes(c.fondo)) p.push(`${c.id}: "${o.id}" (${o.tipo}) no va en ${c.fondo}; va en: ${lugares.join(", ")}`);
@@ -479,6 +525,19 @@ export function problemasComposicion(c: ComposicionKit): string[] {
         const iy = Math.max(0, Math.min(r.y + r.alto, w.y + w.alto) - Math.max(r.y, w.y));
         const limite = o.obj.tipo === "cartelera" ? TAPA_MAXIMO_CARTELERA : 0.25;
         if ((ix * iy) / (w.ancho * w.alto) > limite) p.push(`${c.id}: "${u.per.id}" tapa ${o.obj.tipo === "cartelera" ? "la cartelera" : `"${o.obj.id}"`} (${o.obj.lugar}); ponlo en otra posición, a un lado de lo que está en la pared`);
+      }
+    }
+    // Ni lo que se usa de pie en el piso (el trípode, el aro, el horno, el
+    // tocador, la vitrina de postres): quien está delante no lo tapa
+    // (revisión de la tanda 3: la influencer tapaba su trípode).
+    for (const o of cu.objetos) {
+      if (!o.rect || !o.obj.lugar?.startsWith("piso_") || !["tripode", "aro_de_luz", "horno", "tocador", "vitrina_postres"].includes(o.obj.tipo)) continue;
+      const w = o.rect;
+      for (const u of cu.personajes) {
+        if (u.pies <= w.y + w.alto) continue; // está detrás del objeto
+        const r = rectCabezaTorso(u);
+        const ix = Math.max(0, Math.min(r.x + r.ancho, w.x + w.ancho) - Math.max(r.x, w.x));
+        if (ix / Math.min(w.ancho, r.ancho) > 0.35) p.push(`${c.id}: "${u.per.id}" está delante de "${o.obj.id}" (${o.obj.tipo}) y lo tapa; ponlo en otra posición, al lado`);
       }
     }
   }

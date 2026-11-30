@@ -139,6 +139,19 @@ export function svgCuerpo(a: AspectoPersonaje, conPiernas = true): ParteSvg {
     // Estrella en el pecho (sin texto).
     partes.push(`<path d="${estrella(cx - 30, t.y0 + 90, 22, 10)}" fill="${aclarar(ropa, 0.55)}"/>`);
   }
+  // Delantal de pastelera o cocinero (accesorio, solo adultos): blanco, con
+  // ribete y bolsillo de color, tirantes al cuello y lazo en la cintura.
+  if (a.accesorio === "delantal" && esAdulto(a.tipo)) {
+    const del = "#FBF7F0";
+    const ribete = "#E86A9A";
+    const largo = estilo === "falda" ? pi.y0 + 150 : pi.y0 + 120;
+    partes.push(`<path d="M${cx - 34} ${t.y0 + 4} Q${cx} ${t.y0 - 20} ${cx + 34} ${t.y0 + 4}" stroke="${del}" stroke-width="10" fill="none"/>`);
+    partes.push(`<path d="M${cx - c + 14} ${t.y0 + 40} H${cx + c - 14} L${cx + c - 6} ${t.y1 - 30} L${cx + c + 24} ${largo} Q${cx} ${largo + 16} ${cx - c - 24} ${largo} L${cx - c + 6} ${t.y1 - 30} Z" fill="${del}"/>`);
+    partes.push(`<path d="M${cx + 10} ${t.y0 + 40} H${cx + c - 14} L${cx + c - 6} ${t.y1 - 30} L${cx + c + 24} ${largo} Q${cx + c} ${largo + 10} ${cx + 20} ${largo + 14} Z" fill="${oscurecer(del, 0.06)}"/>`);
+    partes.push(`<path d="M${cx - c - 24} ${largo} Q${cx} ${largo + 16} ${cx + c + 24} ${largo}" stroke="${ribete}" stroke-width="10" fill="none"/>`);
+    partes.push(`<rect x="${cx - c + 6}" y="${t.y1 - 36}" width="${t.cintura - 12}" height="12" rx="6" fill="${ribete}"/><path d="M${cx + c - 6} ${t.y1 - 30} l26 -14 v28 z M${cx + c - 6} ${t.y1 - 30} l20 20" stroke="${ribete}" stroke-width="7" fill="${ribete}"/>`);
+    partes.push(`<rect x="${cx - 48}" y="${t.y1 + 8}" width="96" height="62" rx="12" fill="${aclarar(ribete, 0.55)}"/><path d="M${cx} ${t.y1 + 56} C${cx - 26} ${t.y1 + 38} ${cx - 16} ${t.y1 + 18} ${cx} ${t.y1 + 30} C${cx + 16} ${t.y1 + 18} ${cx + 26} ${t.y1 + 38} ${cx} ${t.y1 + 56} Z" fill="${ribete}"/>`);
+  }
   return { svg: svg(p.ancho, p.alto, partes.join("")), ancho: p.ancho, alto: p.alto, ancla: { x: 0, y: 0 } };
 }
 
@@ -327,4 +340,22 @@ export function svgAntebrazo(a: AspectoPersonaje, mano: FormaMano): ParteSvg {
     partes.push(`<ellipse cx="${cx - rm * 0.92}" cy="${largo + rm * 0.05}" rx="${rm * 0.34}" ry="${rm * 0.5}" fill="${sombra}"/>`);
   }
   return { svg: svg(W, H, partes.join("")), ancho: W, alto: H, ancla: { x: cx, y: ancho / 2 } };
+}
+
+// ---------- Retrato (miniatura de "Mis personajes") ----------
+// Cabeza y hombros del personaje tal cual se dibuja en los reels: las
+// mismas partes (pelo de atrás, cuerpo, brazos en reposo, cabeza y cara
+// sonriente) en un solo SVG cuadrado.
+export function svgRetrato(a: AspectoPersonaje): string {
+  const p = proporciones(a.tipo);
+  const interior = (parte: ParteSvg | null) => (parte ? parte.svg : "");
+  const brazo = svgBrazo(a);
+  const brazos = [-1, 1]
+    .map((s) => `<g transform="translate(${p.cx - s * p.hombroDx} ${p.hombroY}) rotate(${s * 8})"><g transform="translate(${-brazo.ancla.x} ${-brazo.ancla.y})">${brazo.svg}</g></g>`)
+    .join("");
+  // Encuadre: de un poco arriba del pelo hasta el pecho.
+  const tope = p.cabeza.cy - p.cabeza.ry - 70;
+  const lado = p.torso.y0 + 190 - tope;
+  const x0 = p.cx - lado / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}" viewBox="${x0} ${tope} ${lado} ${lado}">${interior(svgPeloAtras(a))}${interior(svgCuerpo(a))}${brazos}${interior(svgCabeza(a))}${interior(svgRasgos(a, "feliz", "abiertos"))}</svg>`;
 }

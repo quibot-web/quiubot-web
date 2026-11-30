@@ -13,6 +13,7 @@ import {
   LUGARES_PISO,
   MUEBLES,
   VEHICULOS,
+  DE_PISO,
   MOTIVOS_DIBUJO,
   NOMBRE_FONDO,
   NOMBRE_OBJETO,
@@ -51,7 +52,10 @@ export const EJEMPLO_TIENDA = {
 
 const lista = (xs: readonly string[] | Record<string, unknown>) => (Array.isArray(xs) ? xs : Object.keys(xs)).join(", ");
 
-export function catalogoKitTexto(): string {
+// soloKit: todo el reel es del kit (sin catálogo de objetos sueltos): más
+// lugares por reel y sin la regla de "úsalo solo si...".
+export function catalogoKitTexto(opciones: { soloKit?: boolean } = {}): string {
+  const maxComposiciones = opciones.soloKit ? 4 : MAX_COMPOSICIONES;
   const verbosPersonaje = Object.entries(VERBOS_PERSONAJE)
     .map(([v, d]) => `    · <id>.${v}: ${d.descripcion}${v === "senala" || v === "ofrece" ? ' (con "objetivo": a quién o qué)' : ""}`)
     .join("\n");
@@ -61,7 +65,7 @@ export function catalogoKitTexto(): string {
   const verbosObjeto = TIPOS_OBJETO.filter((t) => Object.keys(VERBOS_OBJETO[t]).length)
     .map((t) => `    · ${t}: ${Object.entries(VERBOS_OBJETO[t]).map(([v, d]) => `<id>.${v} (${d})`).join("; ")}`)
     .join("\n");
-  return `KIT DE LUGARES (opcional): además del catálogo, puedes armar hasta ${MAX_COMPOSICIONES} lugares ilustrados ("composiciones") con estas piezas, para mostrar LITERALMENTE lo que dice la narración.
+  return `${opciones.soloKit ? `KIT DE LUGARES: arma hasta ${maxComposiciones} lugares ilustrados ("composiciones")` : `KIT DE LUGARES (opcional): además del catálogo, puedes armar hasta ${maxComposiciones} lugares ilustrados ("composiciones")`} con estas piezas, para mostrar LITERALMENTE lo que dice la narración.
 - Fondos: ${FONDOS.map((f) => `${f} (${NOMBRE_FONDO[f]})`).join(", ")}.
 - Personajes (máximo 5): ${TIPOS_PERSONAJE.map((t) => `${t} (${NOMBRE_PERSONAJE[t]})`).join(", ")}.
     posicion: ${lista(POSICIONES)} | plano: frente, fondo | mira: izquierda, derecha
@@ -69,11 +73,11 @@ export function catalogoKitTexto(): string {
     sentado_en: id de un pupitre o una mesa (uno por mueble) | mira_a: id de otro elemento (hacia dónde mira cuando no pasa nada)
     Opcionales (si no los pones, salen variados): ropa y ropa2 (${lista(COLORES_ROPA)}), piel (${lista(PIELES)}), pelo (${lista(PELOS)}), peinado (${lista(PEINADOS)}), accesorio (${lista(ACCESORIOS)}).
 - Objetos: ${TIPOS_OBJETO.map((t) => `${t} (${NOMBRE_OBJETO[t]})`).join("; ")}.
-    Cada objeto va en UNO de tres sitios: un "lugar" (pared: ${lista(LUGARES_PARED)}; piso: ${lista(LUGARES_PISO)}), "en_mano_de" un personaje, o "sobre" un mueble (id de un mostrador, vitrina o mesa: "la torta en la vitrina" = "sobre": "vitrina").
-    Muebles (${lista(MUEBLES)}) y vehículos (${lista(VEHICULOS)}) van en el piso. Se sostienen o van sobre un mueble: ${lista(DE_MANO)} (caja y bolsa también en el piso). En la pared solo la cartelera y los dibujos. Cada personaje sostiene una sola cosa. Una sola cartelera.
+    Cada objeto va en UNO de tres sitios: un "lugar" (pared: ${lista(LUGARES_PARED)}; piso: ${lista(LUGARES_PISO)}), "en_mano_de" un personaje, o "sobre" un mueble (id de un mostrador, vitrina, mesa o tocador: "la torta en la vitrina" = "sobre": "vitrina"; la caja_registradora siempre "sobre" el mostrador).
+    Muebles (${lista(MUEBLES)}), vehículos (${lista(VEHICULOS)}) y ${lista(DE_PISO)}, tocador van en el piso. Se sostienen o van sobre un mueble: ${lista(DE_MANO)} (caja y bolsa también en el piso). En la pared solo la cartelera y los dibujos. Cada personaje sostiene una sola cosa. Una sola cartelera.
     Dónde tiene sentido cada cosa: ${Object.entries(LUGARES_DE_OBJETO).map(([t, ls]) => `${t} solo en ${ls!.join("/")}`).join("; ")}.
     dibujo: "motivo" opcional (${lista(MOTIVOS_DIBUJO)}). "visible": false si no se ve hasta su acción "aparece". "plano": frente o fondo (en el piso).
-- Pared: ${lista(PAREDES)} (opcional).
+- Pared: ${lista(PAREDES)} (opcional). Luz: "luz": "noche" si en esa escena es de noche (ventanas oscuras, lámparas encendidas); si no, no la pongas.
 - Acciones en un lugar del kit: "escena" = el id de la composición; "accion" = "<id del elemento>.<verbo>".
   Personajes:
 ${verbosPersonaje}
@@ -82,8 +86,7 @@ ${verbosGrupo}
   Objetos:
 ${verbosObjeto}
 - REGLAS DEL KIT:
-  1. Úsalo SOLO si la narración (o la metáfora que elijas) habla de algo que estas piezas muestran tal cual: un salón con profesora y niños; una tienda con vendedor y clientes; una cocina o una calle con una familia, personas mayores, tortas, helados, compras, una moto o un carro. Si no, usa solo el catálogo: no fuerces el kit.
-  2. Ids: la composición empieza con "k_" (por ejemplo "k_salon"); los elementos, en minúsculas y cortos ("profesora", "nino", "dibujo_nina"). "${ID_TODOS}" está reservado. La misma persona en otro lugar usa el mismo id (se ve igual).
+${opciones.soloKit ? "" : "  1. Úsalo SOLO si la narración (o la metáfora que elijas) habla de algo que estas piezas muestran tal cual: un salón con profesora y niños; una tienda con vendedor y clientes; una cocina o una calle con una familia, personas mayores, tortas, helados, compras, una moto o un carro. Si no, usa solo el catálogo: no fuerces el kit.\n"}  2. Ids: la composición empieza con "k_" (por ejemplo "k_salon"); los elementos, en minúsculas y cortos ("profesora", "nino", "dibujo_nina"). "${ID_TODOS}" está reservado. La misma persona en otro lugar usa el mismo id (se ve igual).
   3. Pon en la composición todo lo que la narración nombra en ese lugar (quién hace qué y con qué), y nada más. Si alguien da o señala algo, ese algo existe en la composición.
      Nadie de pie justo delante de lo que está en la pared: si la cartelera va en pared_centro, nadie en posicion "centro" (ponlos a los lados o sentados).
      Deja aire: la cámara necesita mostrar cada cosa sin cortar a nadie en el borde, así que no rodees la cartelera de gente por los dos lados; agrupa a los personajes de un lado o ponlos atrás.
@@ -91,7 +94,7 @@ ${verbosObjeto}
   5. La cámara es automática (encuadra lo nombrado, nunca corta caras, cambia de plano cada ~2 s con detalles y reacciones): no la describas. Solo cuida que cada acción nombre a quien la hace.
   8. Pon solo a los protagonistas (los que la narración nombra o que hacen algo): el código completa el lugar con gente de fondo (niños sentados en el salón, clientes en la tienda, gente en la calle), variada y mirando lo que pasa (sus ids empiezan con "${PREFIJO_EXTRA}"; no los uses).
   9. Nunca en fila: con 3 o más personajes usa profundidades distintas (alguien "plano": "fondo" o sentado en un pupitre).
-  Lugar según la voz: si la narración habla de ropa (tienda de ropa, prendas, vestidos), el fondo es "tienda_ropa" (percheros, ropa doblada, maniquí, espejo, probador), nunca "tienda" (estantes con frascos). Quien es dueña o dueño de la tienda hace algo propio de su negocio: <id>.acomoda con "objetivo" el perchero o la mesa_ropa.
+  Lugar según la voz: si la narración habla de ropa (tienda de ropa, prendas, vestidos), el fondo es "tienda_ropa" (percheros, ropa doblada, maniquí, espejo, probador); si habla de tortas, postres o una pastelería, "pasteleria" (con vitrina_postres, mostrador, horno); si habla de cremas, cosméticos, maquillaje o belleza, "tienda_belleza" (con tocador, crema, labial). En esos casos nunca "tienda" (estantes con frascos). La pastelera puede llevar "accesorio": "delantal". Quien es dueña o dueño de la tienda hace algo propio de su negocio: <id>.acomoda con "objetivo" el perchero o la mesa_ropa.
   Emociones con motivo: <id>.celebra y <id>.aplaude solo cuando la frase cuenta un logro o algo que salió bien (una venta, una meta, "¡lo hiciste!"). "Imagina que eres dueña de una tienda" NO es motivo para celebrar: muéstrala acomodando la ropa o mirando su local.
   10. Si la narración dice que alguien se aburre o se distrae, usa <id>.se_distrae (o ${ID_TODOS}.se_distrae): pone cara de aburrido y mira para otro lado.
   11. Llegar e irse: <id>.entra (aparece por la puerta del lugar y camina a su lugar; si lo primero que hace es entrar, antes no está) y <id>.se_va (camina hacia la puerta y desaparece). Quien está sentado no entra ni se va. Solo entra quien no está y solo se va quien está: para que alguien "vuelva", primero <id>.se_va y después <id>.entra. Quien se fue no hace nada hasta que vuelve a entrar. Quien entra o se va tiene que estar cerca de la puerta del lugar (${(["tienda", "cocina", "calle"] as const).map((f) => `en ${f === "calle" ? "la calle" : f === "cocina" ? "la cocina" : "la tienda"}: ${posicionesCercaDeLaPuerta(f).map((x) => `"${x}"`).join(", ")}`).join("; ")}).

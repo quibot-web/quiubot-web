@@ -3,7 +3,7 @@
 // animada (el mismo dibujo de los reels). Se carga solo al abrirlo.
 import { useMemo, useState } from "react";
 import { Player } from "@remotion/player";
-import { COLORES_ROPA, PELOS, PIELES, TIPOS_PERSONAJE, esMayor, type Accesorio, type ColorPelo, type ColorRopa, type Peinado, type Piel, type TipoPersonaje } from "@/video/ilustrado/kit/catalogoKit";
+import { COLORES_ROPA, PELOS, PIELES, TIPOS_PERSONAJE, esAdulto, esMayor, type Accesorio, type ColorPelo, type ColorRopa, type Peinado, type Piel, type TipoPersonaje } from "@/video/ilustrado/kit/catalogoKit";
 import { PEINADOS_POR_TIPO } from "@/video/ilustrado/kit/composicion";
 import { FichaKitSchema, TIPO_PARA_USUARIO, fichaDistinta, type FichaKit } from "@/video/ilustrado/kit/elenco";
 import { DURACION_PREVIEW, LADO_PREVIEW, PreviewPersonaje } from "@/video/ilustrado/kit/PreviewPersonaje";
@@ -12,7 +12,7 @@ const NOMBRE_PIEL: Record<Piel, string> = { clara: "Clara", triguena: "Trigueña
 const NOMBRE_PELO: Record<ColorPelo, string> = { negro: "Negro", castano: "Castaño", castano_claro: "Castaño claro", rubio: "Rubio", pelirrojo: "Pelirrojo", canoso: "Canoso" };
 const NOMBRE_PEINADO: Record<Peinado, string> = { corto: "Corto", largo: "Largo", colitas: "Colitas", mono: "Moño", rizado: "Rizado" };
 const NOMBRE_ROPA: Record<ColorRopa, string> = { azul: "Azul", rojo: "Rojo", verde: "Verde", amarillo: "Amarillo", morado: "Morado", naranja: "Naranja", rosado: "Rosado", turquesa: "Turquesa", gris: "Gris", blanco: "Blanco" };
-const NOMBRE_ACCESORIO: Record<Accesorio, string> = { ninguno: "Ninguno", gafas: "Gafas", bigote: "Bigote" };
+const NOMBRE_ACCESORIO: Record<Accesorio, string> = { ninguno: "Ninguno", gafas: "Gafas", bigote: "Bigote", delantal: "Delantal (pastelería, cocina)" };
 const CON_BIGOTE: TipoPersonaje[] = ["papa", "vendedor", "emprendedor", "abuelo", "cliente"];
 // Orden en que se ofrecen los tipos (lo más común en un negocio primero).
 const ORDEN_TIPOS: TipoPersonaje[] = ["emprendedora", "emprendedor", "vendedora", "vendedor", "cliente", "mama", "papa", "abuela", "abuelo", "profesora", "nina", "nino"];
@@ -21,7 +21,8 @@ const ORDEN_TIPOS: TipoPersonaje[] = ["emprendedora", "emprendedor", "vendedora"
 export function ajustarATipo(f: FichaKit, tipo: TipoPersonaje): FichaKit {
   const peinados = PEINADOS_POR_TIPO[tipo];
   const pelo: ColorPelo = esMayor(tipo) ? "canoso" : f.pelo === "canoso" && tipo !== "profesora" ? "castano" : f.pelo;
-  return { ...f, tipo, peinado: peinados.includes(f.peinado) ? f.peinado : peinados[0], pelo, accesorio: f.accesorio === "bigote" && !CON_BIGOTE.includes(tipo) ? "ninguno" : f.accesorio };
+  const sinAccesorio = (f.accesorio === "bigote" && !CON_BIGOTE.includes(tipo)) || (f.accesorio === "delantal" && !esAdulto(tipo));
+  return { ...f, tipo, peinado: peinados.includes(f.peinado) ? f.peinado : peinados[0], pelo, accesorio: sinAccesorio ? "ninguno" : f.accesorio };
 }
 
 export default function EditorPersonaje({ inicial, onGuardar, onCancelar }: { inicial?: FichaKit; onGuardar: (f: FichaKit) => Promise<string | null>; onCancelar: () => void }) {
@@ -54,7 +55,7 @@ export default function EditorPersonaje({ inicial, onGuardar, onCancelar }: { in
     </div>
   );
   const pelos = (Object.keys(PELOS) as ColorPelo[]).filter((c) => (esMayor(f.tipo) ? c === "canoso" : c !== "canoso" || f.tipo === "profesora"));
-  const accesorios = (["ninguno", "gafas", "bigote"] as Accesorio[]).filter((a) => a !== "bigote" || CON_BIGOTE.includes(f.tipo));
+  const accesorios = (["ninguno", "gafas", "bigote", "delantal"] as Accesorio[]).filter((a) => (a !== "bigote" || CON_BIGOTE.includes(f.tipo)) && (a !== "delantal" || esAdulto(f.tipo)));
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 300px) 1fr", gap: 20, alignItems: "start" }}>

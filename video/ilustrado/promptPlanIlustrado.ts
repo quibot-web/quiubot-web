@@ -22,11 +22,17 @@ const METAFORAS = [
 // Solo kit (30 nov 2026): los conceptos se cuentan con LUGARES del kit y su
 // protagonista, nunca con objetos sueltos sobre fondo vacío.
 const METAFORAS_KIT = [
-  "gastar plata, presupuesto, pérdidas -> prota en su negocio, preocupado (triste o se_aburre), junto al mostrador o la caja",
+  "gastar plata, presupuesto, pérdidas -> prota en su negocio, preocupado (triste o se_aburre), con billetes o monedas cerca",
+  "guardar o ahorrar la plata -> billetes (en la mano de prota o sobre el mostrador) que <billetes>.se_guardan en la billetera (en_mano_de prota) o en la caja_registradora (sobre el mostrador)",
+  "quedarse sin plata, no alcanza -> billetera.se_sacude (abierta y vacía) en la mano de prota, con prota triste",
+  "plata o producto que se pierde, se bota, a la basura -> <torta|postre|billetes>.a_la_basura con una caneca en el lugar",
+  "cobrar, vender en el local -> caja_registradora.se_abre (sobre el mostrador) y un cliente con su bolsa",
   "ventas, clientes que compran -> clientes que entran (entra) y se llevan algo (bolsa en_mano_de ellos con visible:false y <bolsa>.aparece)",
   "esperar, demora, clientes que se van -> un cliente que se_aburre y se_va mientras prota mira_el_celular",
+  "hornear, preparar, producir -> horno.hornea en la pastelería o la cocina",
+  "una influencer, grabar videos, seguidores -> aro_de_luz.se_enciende, tripode.graba y tripode.suben_corazones, con la influencer (una cliente o vendedora) frente al trípode",
   "un logro, algo que salió bien -> prota feliz o celebra (solo si la frase lo dice)",
-  "dudar, pensar, decidir -> prota con apoyar_cabeza / quieto mirando el producto",
+  "dudar, pensar, decidir -> prota.piensa (la mano en el mentón)",
   "anuncios, publicaciones, likes, mensajes, WhatsApp -> el celular (feed, publicacion, chat), y si se puede antes prota sosteniéndolo (celular en_mano_de prota + prota.mira_el_celular)",
 ];
 
@@ -96,11 +102,11 @@ function construirPromptSoloKit(escenas: { id: string; narracion: string }[], er
   const frases = escenas.map((e) => `${e.id}: ${e.narracion.trim().split(/\s+/).filter(Boolean).map((p, i) => `[${i}]${p}`).join(" ")}`).join("\n");
   const prota = opciones.elenco?.prota;
   const secundarios = opciones.elenco?.secundarios ?? [];
-  return `Eres director de animación de reels ilustrados con un kit de personajes y lugares dibujados. La voz ya está escrita; decides QUÉ SE VE en cada frase. Todo es el kit: lugares (tienda, cocina, calle, salón, tienda de ropa) con personajes y objetos, y un celular SOLO cuando la frase habla de la pantalla. Nunca texto: el único texto es el subtítulo.
+  return `Eres director de animación de reels ilustrados con un kit de personajes y lugares dibujados. La voz ya está escrita; decides QUÉ SE VE en cada frase. Todo es el kit: lugares (tienda, cocina, calle, salón, tienda de ropa, pastelería, tienda de belleza) con personajes y objetos, y un celular SOLO cuando la frase habla de la pantalla. Nunca texto: el único texto es el subtítulo.
 
 CELULAR (solo cuando la frase nombra la pantalla: publicación, anuncio, chat, mensajes, likes, WhatsApp, Instagram):
 ${accionesDisponiblesTexto(["feed", "publicacion", "chat", "perfil"])}
-${catalogoKitTexto()}
+${catalogoKitTexto({ soloKit: true })}
 ${variedad ? `${variedad}\n` : ""}PROTAGONISTA
 - El "tú" de la historia (el dueño o la dueña del negocio) es SIEMPRE el personaje con id "prota" en las composiciones.${prota ? ` Es ${prota.nombre}, tipo "${prota.tipo}": usa ese tipo y NO le pongas piel, pelo, peinado, ropa ni accesorio (los pone el código).` : " Elige su tipo según la historia (dueña: emprendedora; dueño: emprendedor) y no le pongas piel, pelo, ropa ni accesorio (los pone el código)."}${secundarios.length ? `\n- Secundarios fijos: ${secundarios.map((x, i) => `id "sec${i + 1}" = ${x.nombre} (tipo "${x.tipo}")`).join("; ")}. Úsalos cuando la historia los necesite, con esos ids y tipos.` : ""}
 - Que aparezca en casi todas las escenas: es la historia de esa persona.
@@ -114,17 +120,19 @@ ${frases}
 REGLAS
 1. Una entrada por frase, en el mismo orden, con su "escena_id".
 2. CADA FRASE CON SU ESCENA COMPLETA: una composición del kit (un lugar con el personaje y/o el objeto de la frase) o el celular si la frase habla de la pantalla. Nunca una escena vacía ni un objeto suelto.
-3. Que se vea lo que se narra: el lugar, la acción y los objetos que nombra la frase. Si nombra algo que el kit NO tiene (por ejemplo cremas, una cámara, una maleta, una caja registradora), usa lo más cercano del kit y anótalo en "faltantes": [{"escena_id":"e2","elemento":"cremas"}]. Solo cosas CONCRETAS que se podrían dibujar (objetos, muebles, lugares, animales), en una o dos palabras; el dinero en efectivo se anota como "dinero". NO anotes ideas abstractas (arriendo, cuentas, presupuesto, ventas, impulso).
+3. Que se vea lo que se narra: el lugar, la acción y los objetos que nombra la frase. Si nombra algo que el kit NO tiene (por ejemplo una maleta, una cámara de fotos, un perro, una bicicleta), usa lo más cercano del kit y anótalo en "faltantes": [{"escena_id":"e2","elemento":"cremas"}]. Solo cosas CONCRETAS que se podrían dibujar (objetos, muebles, lugares, animales), en una o dos palabras; el dinero en efectivo se anota como "dinero". NO anotes ideas abstractas (arriendo, cuentas, presupuesto, ventas, impulso).
 4. Cada acción va amarrada a la palabra que la nombra o la provoca ("palabra" = el número entre corchetes de ESA frase). La primera acción del reel va en la palabra 0 o 1.
 5. Nunca más de ${MAX_PALABRAS_SIN_ACCION} palabras seguidas sin una acción: cambia de pose, de expresión o de objeto a menudo (ningún plano quieto).
 6. Dos acciones seguidas en lugares distintos van separadas al menos ${MIN_PALABRAS_ENTRE_ISLAS} palabras. feed, publicacion, chat y perfil son el MISMO lugar (el celular). Una pantalla del celular se queda al menos ${MIN_PALABRAS_POR_PANTALLA} palabras.
 7. Antes de mostrar la pantalla del celular, si se puede, una acción de prota con el celular en la mano (objeto celular en_mano_de prota y prota.mira_el_celular).
 8. La publicación o el anuncio del que habla la voz es SIEMPRE de la marca (el código pone su nombre y su producto); no inventes cuentas.
 9. De 1 a 4 acciones por frase; cada acción en su propia palabra. El perfil (aparece, toque_seguir) solo en la última frase.
-10. Nunca inventes datos ni escribas texto para la pantalla.${
+10. Nunca inventes datos ni escribas texto para la pantalla.
+12. DE NOCHE: si la frase dice noche, madrugada o tarde-noche, la composición de esa frase lleva "luz": "noche"; la historia sigue de noche en las frases siguientes hasta que la voz cambie de momento (usa otra composición, con la misma gente, para el día).
+13. EL LUGAR DEL NEGOCIO es el de su rubro: ropa = tienda_ropa; tortas o postres = pasteleria; cremas, cosméticos o belleza = tienda_belleza. Nunca la "tienda" de frascos para esos negocios.${
     opciones.opcionesDeHistoria
       ? `
-11. DOS OPCIONES: la frase ${opciones.opcionesDeHistoria.a} es la opción A y la frase ${opciones.opcionesDeHistoria.b} es la opción B: cada una con su propia escena, sin repetir escena ni composición entre las dos, y que se vean distintas (por ejemplo, promocionar una publicación = publicacion con suben_likes y toca_promocionar; un anuncio para que escriban = feed.aparece_anuncio y luego chat.llega_mensaje).`
+11. DOS OPCIONES: la frase ${opciones.opcionesDeHistoria.a} es la opción A y la frase ${opciones.opcionesDeHistoria.b} es la opción B. Cada una se ilustra con SU PROPIA escena del kit: prota HACIENDO esa opción (una acción "prota.<verbo>" en una composición de esa frase), sin repetir composición ni escena entre las dos, y que se vean distintas. Ejemplo: "Opción A: guardar la plata" = composición con prota, la billetera en su mano y billetes sobre el mostrador: billetes.se_guardan en "guardar" y prota.feliz; "Opción B: un anuncio para que te escriban" = OTRA composición con prota y el celular en la mano (prota.mira_el_celular), luego la escena "feed" con la acción "aparece_anuncio" y la escena "chat" con "llega_mensaje" varias veces (el chat se llena). El cartel con A y B lo pone el código después, en la pregunta: no lo pongas tú.`
       : ""
   }
 

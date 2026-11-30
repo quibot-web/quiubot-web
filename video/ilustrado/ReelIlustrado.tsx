@@ -88,6 +88,8 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
         const cu = reel.registro.composicion(c.id);
         return cu ? piezasDeComposicion(cu) : [];
       });
+      // La protagonista pensando debajo del cartel de opciones.
+      if (reel.pregunta) piezas.push(...piezasDeComposicion(reel.pregunta));
       const kit = { ...(piezas.length ? await rasterizarPiezas(piezas) : {}), ...fotosRubro };
       // Ilustraciones IA: a blob: local (CORS) y precargadas. Una que no
       // carga queda fuera y esa frase se ve con el kit.
@@ -102,7 +104,7 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
     return () => {
       vigente = false;
     };
-  }, [foto, paleta.luz, marca.colorMarca, marca.colorSecundario, marca.inicial, plan.composiciones, plan.escenario?.rubro, plan.ilustracionesIA, reel.registro]);
+  }, [foto, paleta.luz, marca.colorMarca, marca.colorSecundario, marca.inicial, plan.composiciones, plan.escenario?.rubro, plan.ilustracionesIA, reel.registro, reel.pregunta]);
   const tramos = useMemo(() => (listo ? tramosIA(plan.ilustracionesIA, reel.linea, listo.ia) : []), [listo, plan.ilustracionesIA, reel.linea]);
   // Mientras la ilustración tapa todo, el mundo del kit no se dibuja.
   const tapaTodo = opacidadIA(tramos, frame) >= 1;

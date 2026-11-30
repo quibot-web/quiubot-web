@@ -50,3 +50,30 @@ describe("subtítulo karaoke: contraste", () => {
     expect(contrasteHex(colorTextoSobre(luz), luz)).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+
+describe("frase sin audio propio (la voz por trozos no la alineó)", () => {
+  it("sus palabras estimadas quedan dentro de la frase anterior, donde suenan, nunca después del final", () => {
+    const linea = construirLineaDeTiempo(
+      {
+        tiemposRender: [
+          { escena_id: "e5", inicio_s: 23.7, fin_s: 30.16 },
+          { escena_id: "e6", inicio_s: 0, fin_s: 0 },
+          { escena_id: "e7", inicio_s: 30.16, fin_s: 32.47 },
+        ],
+        palabrasPorEscena: [
+          { escena_id: "e5", palabras: [{ texto: "Opción", inicio_s: 23.9, fin_s: 24.3 }] },
+          { escena_id: "e6", palabras: [{ texto: "¿Qué", inicio_s: 29.97, fin_s: 29.97 }, { texto: "harías", inicio_s: 30.09, fin_s: 30.09 }, { texto: "tú?", inicio_s: 30.2, fin_s: 30.2 }] },
+          { escena_id: "e7", palabras: [{ texto: "Comenta", inicio_s: 30.32, fin_s: 30.92 }] },
+        ],
+        segmentosAudio: [],
+      } as never,
+      30
+    );
+    const q = linea.cuadroDePalabra("e6", 0);
+    expect(q).toBeGreaterThan(linea.cuadroDePalabra("e5", 0));
+    expect(q).toBeLessThanOrEqual(linea.escenas[1].desde);
+    expect(Math.abs(q - Math.round((29.97 - 23.7) * 30))).toBeLessThanOrEqual(1);
+    expect(linea.cuadroDePalabra("e6", 2)).toBeLessThan(linea.duracionCuadros);
+  });
+});

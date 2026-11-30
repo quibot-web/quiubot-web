@@ -34,7 +34,9 @@ export function construirRecorrido(disparos: Disparo[], registro: Registro = REG
       r[id] = { x, y: PISO_Y - t.alto, ancho: t.ancho, alto: t.alto };
       // Junto a una composición del kit, más espacio: su lugar continúa
       // más allá de la isla (ENTORNO) y no debe verse detrás de otra isla.
-      const kit = !!registro.composicion(id) || (orden[i + 1] !== undefined && !!registro.composicion(orden[i + 1]));
+      // El cartel de opciones también: su lugar se ve alrededor (pregunta.ts).
+      const conEntorno = (x: string | undefined) => x !== undefined && (!!registro.composicion(x) || x === "opciones");
+      const kit = conEntorno(id) || conEntorno(orden[i + 1]);
       x += t.ancho + (kit ? SEPARACION_KIT : SEPARACION);
     });
     return r;

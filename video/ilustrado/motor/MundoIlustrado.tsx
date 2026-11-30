@@ -17,6 +17,7 @@ import { recursosSinGenerar, type RecursosGenerados } from "../imagenesGeneradas
 import { ENTORNO, EscenaKit, PuertaEnPantalla } from "../kit/EscenaKit";
 import type { ImagenesKit } from "../kit/piezas";
 import { CLAVE_FOTO } from "../kit/fotosEscenario";
+import { MARGEN_PREGUNTA } from "../kit/pregunta";
 
 const ISLAS_DEL_MUNDO: Partial<Record<IdIsla, ComponentType<PropsEscena>>> = {
   billetera: IslaBilletera,
@@ -39,6 +40,7 @@ const SE_SALE: Partial<Record<IdIsla, { izquierda: number; derecha: number; arri
   reloj_cliente: { izquierda: 0, derecha: 1000, arriba: 0, abajo: 0 },
   billetera: { izquierda: 200, derecha: 400, arriba: 600, abajo: 900 },
   multitud: { izquierda: 0, derecha: 0, arriba: 200, abajo: 0 },
+  opciones: { izquierda: MARGEN_PREGUNTA.x, derecha: MARGEN_PREGUNTA.x, arriba: MARGEN_PREGUNTA.y, abajo: MARGEN_PREGUNTA.y },
 };
 // Composiciones del kit: el lugar continúa más allá de la isla (ENTORNO).
 const SE_SALE_KIT = { izquierda: ENTORNO.izquierda, derecha: ENTORNO.derecha, arriba: ENTORNO.arriba, abajo: ENTORNO.abajo };
@@ -69,7 +71,7 @@ export function MundoIlustrado({ frame, fps, reel, paleta, tema, marca, fotoUrl,
   const vista = vistaDelMundo(cam);
   const pisoEnPantalla = ALTO_PANTALLA / 2 + (PISO_Y - cam.y) * cam.zoom;
   const fotoPrendas = imagenesKit[CLAVE_FOTO.prendas]?.url;
-  const props = (escena: string): PropsEscena => ({ frame, fps, d: disparosDeEscena(reel.disparos, escena), paleta, tema, marca, fotoUrl, recursos, opciones: reel.opciones, escenario: reel.escenario, fotoPrendas });
+  const props = (escena: string): PropsEscena => ({ frame, fps, d: disparosDeEscena(reel.disparos, escena), paleta, tema, marca, fotoUrl, recursos, opciones: reel.opciones, escenario: reel.escenario, fotoPrendas, pregunta: reel.pregunta, imagenesKit });
 
   const islas = Object.keys(reel.recorrido).filter((id) => seTocan(rectVisible(id, reel.recorrido[id], !!reel.registro.composicion(id)), vista, MARGEN_CULLING));
 

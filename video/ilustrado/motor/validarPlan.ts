@@ -64,14 +64,14 @@ export const PlanIlustradoSchema = z
     // Historia narrada: los textos del cartel de opciones (los pone el código).
     opciones: z.object({ a: z.string().min(1).max(30), b: z.string().min(1).max(30), iconoA: z.enum(ICONOS_OPCION).optional(), iconoB: z.enum(ICONOS_OPCION).optional() }).strict().optional(),
     // Lo pone el código (escenarioDeNarracion).
-    escenario: z.object({ rubro: z.enum(["ropa", "pasteleria"]).optional(), mensajes: z.boolean().optional() }).strict().optional(),
+    escenario: z.object({ rubro: z.enum(["ropa", "pasteleria", "belleza"]).optional(), mensajes: z.boolean().optional() }).strict().optional(),
   })
   .strict();
 
 // El escenario de un reel según lo que dice la voz (lo pone el código).
 export function escenarioDeNarracion(narraciones: { narracion: string }[]): EscenarioPlan | undefined {
   const t = narraciones.map((n) => n.narracion).join(" ");
-  const rubro = HABLA_DE_ROPA.test(t) ? ("ropa" as const) : HABLA_DE_PASTELERIA.test(t) ? ("pasteleria" as const) : undefined;
+  const rubro = rubroDeTexto(t);
   const e: EscenarioPlan = { ...(rubro ? { rubro } : {}), ...(/whats\s?app|mensajes?\b|te escrib|escr[ií]ban/i.test(t) ? { mensajes: true } : {}) };
   return Object.keys(e).length ? e : undefined;
 }
@@ -97,6 +97,14 @@ export const MIN_PALABRAS_IRSE_Y_VOLVER = 4;
 export const MIN_PALABRAS_ENTRE_PASOS = 5;
 export const HABLA_DE_ROPA = /\b(ropa|prendas?|boutique|vestidos?|camisas?|blusas?|jeans|moda)\b/i;
 export const HABLA_DE_PASTELERIA = /\b(tortas?|pasteler[ií]as?|pasteles?|postres?|panader[ií]as?|ponqu[eé]s?|cupcakes?|reposter[ií]a)\b/i;
+export const HABLA_DE_BELLEZA = /\b(cosm[eé]ticos?|cremas?|maquillajes?|belleza|labiales?|skincare|cuidado de la piel|perfumes?|serums?|sérums?)\b/i;
+// Lo que la voz dice de la hora: de noche, los lugares van con "luz": "noche".
+export const HABLA_DE_NOCHE = /\b(noches?|nocturn[oa]s?|madrugadas?|anochec\w*|medianoche)\b/i;
+export function rubroDeTexto(t: string): "ropa" | "pasteleria" | "belleza" | undefined {
+  return HABLA_DE_ROPA.test(t) ? "ropa" : HABLA_DE_PASTELERIA.test(t) ? "pasteleria" : HABLA_DE_BELLEZA.test(t) ? "belleza" : undefined;
+}
+// El lugar del negocio según el rubro (nunca la tienda de frascos genérica).
+export const FONDO_DEL_RUBRO = { ropa: "tienda_ropa", pasteleria: "pasteleria", belleza: "tienda_belleza" } as const;
 // Lo que justifica celebrar o aplaudir en la frase.
 // "meta" solo como objetivo ("tu meta"): "Meta" la empresa no justifica celebrar.
 export const JUSTIFICA_CELEBRAR = /(logr|gan[oóaé]|vend[ií]|vendes|vende\b|compr[aó]|éxito|exito|felic|celebr|aplau|lo hiciste|funcion[oó]|resultado|(?:tu|la|su|mi) meta\b|r[eé]cord|genial|incre[ií]ble|por fin|¡)/i;
@@ -104,6 +112,36 @@ export const JUSTIFICA_CELEBRAR = /(logr|gan[oóaé]|vend[ií]|vendes|vende\b|co
 // Arreglo automático (29 nov 2026): un "celebra"/"aplaude" sin motivo en la
 // frase pasa a "quieto" en vez de tumbar el plan (fallaba 3 veces seguidas
 // con textos tipo lista, sin logros).
+// Errores de forma que se arreglan solos (sin gastar otro intento de la IA):
+// "feed.aparece_anuncio" en una escena del celular -> "aparece_anuncio", y
+// una palabra después del final de la frase -> la última palabra.
+export function arreglarFormaDeAcciones<P>(plan: P, escenas: { id: string; narracion: string }[]): { plan: P; ajustes: string[] } {
+  const frases = (plan as { frases?: unknown }).frases;
+  if (!Array.isArray(frases)) return { plan, ajustes: [] };
+  const palabrasDe = Object.fromEntries(escenas.map((e) => [e.id, contarPalabras(e.narracion)]));
+  const ajustes: string[] = [];
+  const nuevas = frases.map((f: { escena_id?: string; acciones?: { escena?: string; accion?: string; palabra?: number }[] }) => {
+    if (!f || !Array.isArray(f.acciones)) return f;
+    const n = palabrasDe[f.escena_id ?? ""];
+    return {
+      ...f,
+      acciones: f.acciones.map((a) => {
+        let r = a;
+        if (a && typeof a.escena === "string" && (ID_ESCENAS as readonly string[]).includes(a.escena) && typeof a.accion === "string" && a.accion.startsWith(`${a.escena}.`)) {
+          ajustes.push(`${f.escena_id}: "${a.accion}" -> "${a.accion.slice(a.escena.length + 1)}"`);
+          r = { ...r, accion: a.accion.slice(a.escena.length + 1) };
+        }
+        if (n && typeof r?.palabra === "number" && r.palabra > n - 1) {
+          ajustes.push(`${f.escena_id}: ${r.accion} en la palabra ${r.palabra} -> ${n - 1} (la frase tiene ${n} palabras)`);
+          r = { ...r, palabra: n - 1 };
+        }
+        return r;
+      }),
+    };
+  });
+  return { plan: { ...(plan as object), frases: nuevas } as P, ajustes };
+}
+
 export function repararEmocionesSinMotivo<P>(plan: P, escenas: { id: string; narracion: string }[]): { plan: P; ajustes: string[] } {
   const frases = (plan as { frases?: unknown }).frases;
   if (!Array.isArray(frases)) return { plan, ajustes: [] };
@@ -145,9 +183,33 @@ export const ISLAS_SUELTAS = ["billetera", "multitud", "reloj_cliente", "grafica
 export const HABLA_DE_PANTALLA = /celular|tel[eé]fono|pantalla|feed|publicaci[oó]n|\bpost\b|anuncio|\bchat|mensaje|whats\s?app|instagram|facebook|\bmeta\b|\blikes?\b|me gusta|coraz[oó]n|comentari|historias|promocion|bot[oó]n|perfil|seguidor|redes|\bvideo|\breel|scroll|desliz|escrib|notificaci|s[ií]gue(nos|me)|\bseguir/i;
 export type ReglasPlan = { historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria; soloKit?: boolean; conProta?: boolean };
 
-export function problemasSoloKit(p: PlanIlustrado, escenas: { id: string; narracion: string }[], registro: Registro, conProta: boolean): string[] {
+export function problemasSoloKit(p: PlanIlustrado, escenas: { id: string; narracion: string }[], registro: Registro, conProta: boolean, opcionesDeHistoria?: OpcionesDeHistoria): string[] {
   const problemas: string[] = [];
   const narracion = Object.fromEntries(escenas.map((e) => [e.id, e.narracion]));
+  // De noche: si la frase lo dice, los lugares de esa frase van de noche.
+  for (const f of p.frases) {
+    if (!HABLA_DE_NOCHE.test(narracion[f.escena_id] ?? "")) continue;
+    for (const id of new Set(f.acciones.filter((a) => a.accion !== MICRO).map((a) => a.escena).filter(esIdComposicion))) {
+      const c = (p.composiciones ?? []).find((x) => x.id === id);
+      if (c && c.luz !== "noche") problemas.push(`${f.escena_id}: la frase dice que es de noche: la composición "${id}" va con "luz": "noche" (ventanas oscuras, lámparas encendidas)`);
+    }
+  }
+  // El lugar del negocio es el de su rubro (la pastelería no va en la
+  // tienda de frascos; la marca de cremas, en la tienda de belleza).
+  const rubro = rubroDeTexto(escenas.map((e) => e.narracion).join(" "));
+  if (rubro) {
+    const fondo = FONDO_DEL_RUBRO[rubro];
+    for (const c of p.composiciones ?? []) if (c.fondo === "tienda") problemas.push(`${c.id}: la historia es de ${rubro === "belleza" ? "belleza o cosméticos" : rubro}: el negocio va en "fondo": "${fondo}", no en la tienda de estantes con frascos`);
+    if ((p.composiciones ?? []).length && !(p.composiciones ?? []).some((c) => c.fondo === fondo)) problemas.push(`la historia es de ${rubro === "belleza" ? "belleza o cosméticos" : rubro}: al menos una composición con "fondo": "${fondo}" (el negocio de la protagonista)`);
+  }
+  // Cada opción con su propia escena del kit: la protagonista haciendo esa
+  // opción (no solo el celular), antes del cartel.
+  if (opcionesDeHistoria && conProta) {
+    for (const [letra, id] of [["A", opcionesDeHistoria.a], ["B", opcionesDeHistoria.b]] as const) {
+      const f = p.frases.find((x) => x.escena_id === id);
+      if (f && !f.acciones.some((a) => esIdComposicion(a.escena) && a.accion.startsWith(`${ID_PROTA}.`))) problemas.push(`${id}: la opción ${letra} se ilustra con su propia escena del kit: "${ID_PROTA}" haciendo esa opción (una acción "${ID_PROTA}.<verbo>" en una composición), además del celular si la frase lo nombra`);
+    }
+  }
   for (const f of p.frases) {
     if (f.acciones.some((a) => a.escena === "opciones")) continue; // el cartel final lo pone el código
     for (const a of f.acciones) if ((ISLAS_SUELTAS as readonly string[]).includes(a.escena)) problemas.push(`${f.escena_id}: "${a.escena}" es un objeto suelto sobre un fondo vacío; usa una composición del kit (un lugar con el personaje o el objeto)`);
@@ -168,7 +230,7 @@ export function validarPlanIlustrado(plan: unknown, escenas: { id: string; narra
   const registro = crearRegistro(p.composiciones, "", { caminantes: caminantesDePlan(p) });
   const islaDe = islaEn(registro);
   const palabras = Object.fromEntries(escenas.map((e) => [e.id, contarPalabras(e.narracion)]));
-  const problemas = [...(parseado.data.composiciones ?? []).flatMap((c) => problemasComposicion(c)), ...problemasDelPlan(p, palabras, registro), ...problemasVariedad(p, opciones.historial ?? []), ...(opciones.soloKit ? problemasSoloKit(p, escenas, registro, opciones.conProta ?? false) : [])];
+  const problemas = [...(parseado.data.composiciones ?? []).flatMap((c) => problemasComposicion(c)), ...problemasDelPlan(p, palabras, registro), ...problemasVariedad(p, opciones.historial ?? []), ...(opciones.soloKit ? problemasSoloKit(p, escenas, registro, opciones.conProta ?? false, opciones.opcionesDeHistoria) : [])];
 
   // El cartel de opciones solo lo pone el código (con sus textos en el plan).
   if (!p.opciones && p.frases.some((f) => f.acciones.some((a) => (ESCENAS_SOLO_CODIGO as readonly string[]).includes(a.escena)))) problemas.push(`la escena "opciones" no está disponible: usa las del catálogo`);

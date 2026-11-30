@@ -39,6 +39,17 @@ describe("Historia narrada: la IA sigue el texto del usuario", () => {
     expect(problemasDeLaHistoria(TEXTO, BUENA)).toEqual([]);
   });
 
+  it("la pregunta va sola, después de A y B en sus propias frases (si no, el cartel tapa la escena de una opción)", () => {
+    const pegada: RespuestaHistoria = {
+      ...BUENA,
+      frases: [...BUENA.frases.slice(0, 3), `${BUENA.frases[3]} ¿Qué harías tú?`, BUENA.frases[5]],
+      opciones: { ...BUENA.opciones!, pregunta_en: 3 },
+    };
+    const p = problemasDeLaHistoria(TEXTO, pegada).join(" | ");
+    expect(p).toMatch(/tiene que ser SOLO la pregunta/);
+    expect(p).toMatch(/"Opción B: \.\.\." va en su propia frase/);
+  });
+
   it("cambiar el orden, volverlo consejos numerados, dejar dígitos o agregar ideas se rechaza", () => {
     const f = BUENA.frases;
     const reordenada = { ...BUENA, frases: [f[0], f[3], f[2], f[1], f[4], f[5]], opciones: { ...BUENA.opciones!, pregunta_en: 4 } };

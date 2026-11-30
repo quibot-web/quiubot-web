@@ -34,13 +34,25 @@ export function construirLineaDeTiempo(t: TiemposIlustrado, fps: number): LineaD
     acumulado_s += tr.fin_s - tr.inicio_s;
     return { id: tr.escena_id, desde, duracion: Math.round(acumulado_s * fps) - desde, inicio_s: tr.inicio_s };
   });
+  // Una frase sin audio propio (la voz por trozos no la alineó: inicio y
+  // fin 0) suena dentro del tramo de la frase anterior; sus palabras
+  // estimadas se ubican ahí, donde de verdad se oyen (si no, caían después
+  // del final del reel: el cartel de la pregunta nunca aparecía).
+  const referencia = (i: number) => {
+    for (let k = i; k >= 0; k--) if (escenas[k].duracion > 0) return escenas[k];
+    return escenas.find((x) => x.duracion > 0) ?? escenas[i];
+  };
   const palabras = t.palabrasPorEscena.flatMap((pe) => {
-    const e = escenas.find((x) => x.id === pe.escena_id)!;
+    const i = escenas.findIndex((x) => x.id === pe.escena_id);
+    const propia = escenas[i];
+    const e = propia.duracion > 0 ? propia : referencia(i);
+    const fin = e.desde + e.duracion;
+    const ubicar = (s: number) => (propia.duracion > 0 ? e.desde + Math.round((s - e.inicio_s) * fps) : Math.max(e.desde, Math.min(fin, e.desde + Math.round((s - e.inicio_s) * fps))));
     return pe.palabras.map((p) => ({
       escena: pe.escena_id,
       texto: p.texto,
-      desde: e.desde + Math.round((p.inicio_s - e.inicio_s) * fps),
-      hasta: e.desde + Math.round((p.fin_s - e.inicio_s) * fps),
+      desde: ubicar(p.inicio_s),
+      hasta: ubicar(p.fin_s),
     }));
   });
   const cuadroDePalabra = (id: string, indice: number) => {

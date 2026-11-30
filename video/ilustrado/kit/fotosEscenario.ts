@@ -7,6 +7,7 @@
 //   - modelo: una persona del kit luciendo la ropa (la foto del anuncio).
 import { COLORES_ROPA } from "./catalogoKit";
 import { prenda, svgBolsa, svgCaja, svgTorta, TORTA, BOLSA, CAJA } from "./dibujoLugares";
+import { svgCrema, svgLabial, CREMA, LABIAL } from "./dibujoTanda3";
 import { svgAntebrazo, svgBrazo, svgCabeza, svgCuerpo, svgPeloAtras, svgRasgos, type AspectoPersonaje, type ParteSvg } from "./dibujoPersonaje";
 import { proporciones } from "./poses";
 import type { Pieza } from "./piezas";
@@ -21,7 +22,7 @@ const poner = (p: ParteSvg, x: number, y: number, conAncla = false) => `<g trans
 // ropa: prendas y modelo; pasteleria: tortas; producto: cualquier otro
 // negocio (caja de regalo y bolsa en los colores de la marca). Siempre hay
 // una foto del producto: nunca la foto de prueba ni una cuenta ajena.
-export type Rubro = "ropa" | "pasteleria" | "producto";
+export type Rubro = "ropa" | "pasteleria" | "belleza" | "producto";
 export const ANCHO_FOTO = 900;
 export const ALTO_FOTO = 800; // misma proporción que la foto de un anuncio en el feed
 
@@ -96,13 +97,28 @@ export function svgFotoProducto(colorMarca = "#534AB7"): ParteSvg {
   return { svg: svg(ANCHO_FOTO, ALTO_FOTO, s.join("")), ancho: ANCHO_FOTO, alto: ALTO_FOTO, ancla: { x: 0, y: 0 } };
 }
 
-export const CLAVE_FOTO = { prendas: "foto:prendas", modelo: "foto:modelo", tortas: "foto:tortas", producto: "foto:producto" } as const;
+// Cremas y frascos (la publicación de una marca de belleza o cosméticos).
+export function svgFotoCremas(colorMarca = "#E86A9A"): ParteSvg {
+  const s: string[] = [fondoEstudio("#FDF0F3", "#F4D6DF")];
+  s.push(`<ellipse cx="450" cy="690" rx="360" ry="40" fill="#000000" opacity="0.08"/>`);
+  // Podio redondo con la crema grande, dos tarros y un labial.
+  s.push(`<ellipse cx="450" cy="640" rx="300" ry="60" fill="#FFFFFF"/><rect x="150" y="560" width="600" height="80" fill="#FFFFFF"/><ellipse cx="450" cy="560" rx="300" ry="60" fill="#F7E9EC"/>`);
+  s.push(ponerEscalada(svgCrema(), 300, 560 - CREMA.alto * 2.2, 2.2));
+  s.push(`<rect x="${300 + CREMA.ancho * 0.8}" y="${560 - CREMA.alto * 2.2 + 150}" width="${CREMA.ancho * 0.6}" height="16" rx="8" fill="${colorMarca}"/>`);
+  s.push(ponerEscalada(svgCrema(), 150, 600 - CREMA.alto * 1.1, 1.1), ponerEscalada(svgLabial(), 640, 600 - LABIAL.alto * 1.5, 1.5));
+  // Botella con dispensador.
+  s.push(`<rect x="560" y="290" width="90" height="230" rx="24" fill="#CDE7E0"/><rect x="592" y="240" width="26" height="54" fill="#2F2A3A"/><rect x="592" y="232" width="62" height="18" rx="6" fill="#2F2A3A"/><rect x="576" y="360" width="58" height="80" rx="10" fill="#FFFFFF" opacity="0.8"/>`);
+  return { svg: svg(ANCHO_FOTO, ALTO_FOTO, s.join("")), ancho: ANCHO_FOTO, alto: ALTO_FOTO, ancla: { x: 0, y: 0 } };
+}
+
+export const CLAVE_FOTO = { prendas: "foto:prendas", modelo: "foto:modelo", tortas: "foto:tortas", cremas: "foto:cremas", producto: "foto:producto" } as const;
 // La foto principal del producto (la del anuncio y la publicación).
 export function claveFotoPrincipal(rubro: Rubro | undefined): string {
-  return rubro === "ropa" ? CLAVE_FOTO.modelo : rubro === "pasteleria" ? CLAVE_FOTO.tortas : CLAVE_FOTO.producto;
+  return rubro === "ropa" ? CLAVE_FOTO.modelo : rubro === "pasteleria" ? CLAVE_FOTO.tortas : rubro === "belleza" ? CLAVE_FOTO.cremas : CLAVE_FOTO.producto;
 }
 export function piezasDeEscenario(rubro: Rubro | undefined, colorMarca?: string): Pieza[] {
   if (rubro === "ropa") return [{ clave: CLAVE_FOTO.prendas, parte: svgFotoPrendas() }, { clave: CLAVE_FOTO.modelo, parte: svgFotoModelo() }];
   if (rubro === "pasteleria") return [{ clave: CLAVE_FOTO.tortas, parte: svgFotoTortas() }];
+  if (rubro === "belleza") return [{ clave: CLAVE_FOTO.cremas, parte: svgFotoCremas(colorMarca) }];
   return [{ clave: CLAVE_FOTO.producto, parte: svgFotoProducto(colorMarca) }];
 }

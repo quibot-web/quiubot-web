@@ -7,12 +7,43 @@ import { svgBolsa, svgCaja, svgCarro, svgCelular, svgFondo, svgHelado, svgHojaPu
 import { svgAntebrazo, svgBrazo, svgCabeza, svgCuerpo, svgPeloAtras, svgPierna, svgRasgos, type AspectoPersonaje, type Cara, type Ojos, type ParteSvg } from "./dibujoPersonaje";
 import { svgCartelera, svgDibujo, svgDulces, svgPupitre, svgSalon, svgSilla } from "./dibujoObjetos";
 import type { ComposicionUbicada } from "./composicion";
+import {
+  ESCALA_NOCHE,
+  aNoche,
+  svgAroDeLuz,
+  svgAroDeLuzEncendido,
+  svgBilletera,
+  svgBilletes,
+  svgCajaRegistradora,
+  svgCajonRegistradora,
+  svgCaneca,
+  svgCapaNoche,
+  svgCorazonFlotante,
+  svgCrema,
+  svgHorno,
+  svgHornoLuz,
+  svgLabial,
+  svgMonedaSuelta,
+  svgMonedas,
+  svgPostre,
+  svgSeguidorFlotante,
+  svgTapaCaneca,
+  svgTocador,
+  svgTocadorEncendido,
+  svgTripode,
+  svgVitrinaPostres,
+} from "./dibujoTanda3";
 import type { FormaMano } from "./poses";
 
 export const claveAspecto = (a: AspectoPersonaje) => [a.tipo, a.piel, a.pelo, a.peinado, a.ropa, a.ropa2, a.accesorio].join("-");
+export const esNoche = (cu: ComposicionUbicada) => cu.c.luz === "noche";
 export const clave = {
-  fondo: (cu: ComposicionUbicada) => `fondo:${cu.c.fondo}:${cu.pared}`,
-  hojaPuerta: (cu: ComposicionUbicada) => `puerta:${cu.c.fondo}`,
+  fondo: (cu: ComposicionUbicada) => `fondo:${cu.c.fondo}:${cu.pared}${esNoche(cu) ? ":noche" : ""}`,
+  hojaPuerta: (cu: ComposicionUbicada) => `puerta:${cu.c.fondo}${esNoche(cu) ? ":noche" : ""}`,
+  capaNoche: (cu: ComposicionUbicada) => `noche:${cu.c.fondo}`,
+  // Variantes y partes sueltas de los objetos de la tanda 3 (encendido,
+  // cajón abierto, tapa, lo que flota).
+  extra: (nombre: string) => `extra:${nombre}`,
   cuerpo: (a: AspectoPersonaje) => `cuerpo:${claveAspecto(a)}`,
   // Quien camina: el cuerpo sin piernas y cada pierna aparte (la de atrás, más oscura).
   cuerpoCamina: (a: AspectoPersonaje) => `cuerpocamina:${claveAspecto(a)}`,
@@ -31,7 +62,8 @@ export const clave = {
   silla: () => "silla",
 };
 
-export type Pieza = { clave: string; parte: ParteSvg };
+// escala: a cuánto se rasteriza (la capa de noche, todo degradé, va chica).
+export type Pieza = { clave: string; parte: ParteSvg; escala?: number };
 
 const SVG_OBJETO: Partial<Record<TipoObjeto, () => ParteSvg>> = {
   dulces: svgDulces,
@@ -46,6 +78,29 @@ const SVG_OBJETO: Partial<Record<TipoObjeto, () => ParteSvg>> = {
   vitrina: svgVitrina,
   perchero: svgPerchero,
   mesa_ropa: svgMesaRopa,
+  vitrina_postres: svgVitrinaPostres,
+  horno: svgHorno,
+  postre: svgPostre,
+  crema: svgCrema,
+  labial: svgLabial,
+  tocador: svgTocador,
+  aro_de_luz: svgAroDeLuz,
+  tripode: svgTripode,
+  billetes: svgBilletes,
+  monedas: svgMonedas,
+  billetera: svgBilletera,
+  caja_registradora: svgCajaRegistradora,
+  caneca: svgCaneca,
+};
+// Lo que cada objeto necesita además de su dibujo.
+const EXTRAS_OBJETO: Partial<Record<TipoObjeto, Record<string, () => ParteSvg>>> = {
+  horno: { horno_luz: svgHornoLuz },
+  tocador: { tocador_encendido: svgTocadorEncendido },
+  aro_de_luz: { aro_encendido: svgAroDeLuzEncendido },
+  tripode: { corazon: svgCorazonFlotante, seguidor: svgSeguidorFlotante },
+  monedas: { moneda: svgMonedaSuelta },
+  caja_registradora: { cajon: svgCajonRegistradora },
+  caneca: { tapa_caneca: svgTapaCaneca },
 };
 
 // Motivos de la cartelera: los 11 primeros que NO usa un dibujo suelto de
@@ -65,14 +120,23 @@ export function motivoDe(cu: ComposicionUbicada, id: string): MotivoDibujo {
 
 export function piezasDeComposicion(cu: ComposicionUbicada): Pieza[] {
   const piezas = new Map<string, ParteSvg>();
+  const escalas = new Map<string, number>();
   const poner = (k: string, f: () => ParteSvg | null) => {
     if (piezas.has(k)) return;
     const parte = f();
     if (parte) piezas.set(k, parte);
   };
-  if (cu.c.fondo === "salon") poner(clave.fondo(cu), () => svgSalon(cu.pared));
-  else poner(clave.fondo(cu), () => svgFondo(cu.c.fondo, cu.pared));
-  poner(clave.hojaPuerta(cu), () => svgHojaPuerta(cu.c.fondo));
+  const noche = esNoche(cu);
+  if (cu.c.fondo === "salon") poner(clave.fondo(cu), () => {
+    const f = svgSalon(cu.pared);
+    return noche ? { ...f, svg: aNoche(f.svg, "salon") } : f;
+  });
+  else poner(clave.fondo(cu), () => svgFondo(cu.c.fondo, cu.pared, noche));
+  poner(clave.hojaPuerta(cu), () => svgHojaPuerta(cu.c.fondo, noche));
+  if (noche) {
+    poner(clave.capaNoche(cu), () => svgCapaNoche(cu.c.fondo));
+    escalas.set(clave.capaNoche(cu), ESCALA_NOCHE);
+  }
   for (const u of cu.personajes) {
     const a = u.aspecto;
     poner(clave.cuerpo(a), () => svgCuerpo(a));
@@ -98,9 +162,10 @@ export function piezasDeComposicion(cu: ComposicionUbicada): Pieza[] {
     } else {
       const t = o.obj.tipo;
       poner(clave.objeto(t), () => SVG_OBJETO[t]?.() ?? null);
+      for (const [nombre, f] of Object.entries(EXTRAS_OBJETO[t] ?? {})) poner(clave.extra(nombre), f);
     }
   }
-  return [...piezas.entries()].map(([k, parte]) => ({ clave: k, parte }));
+  return [...piezas.entries()].map(([k, parte]) => ({ clave: k, parte, ...(escalas.has(k) ? { escala: escalas.get(k) } : {}) }));
 }
 
 export const uriSvg = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -120,7 +185,8 @@ const cache = new Map<string, Promise<string>>();
 export async function rasterizarPiezas(piezas: Pieza[], escala = 1.6): Promise<ImagenesKit> {
   if (typeof document === "undefined") return urlsSinRasterizar(piezas);
   const una = (p: Pieza): Promise<string> => {
-    const k = `${p.clave}@${escala}`;
+    const e = p.escala ?? escala;
+    const k = `${p.clave}@${e}`;
     let promesa = cache.get(k);
     if (!promesa) {
       promesa = (async () => {
@@ -129,8 +195,8 @@ export async function rasterizarPiezas(piezas: Pieza[], escala = 1.6): Promise<I
         img.src = uriSvg(p.parte.svg);
         await img.decode();
         const canvas = document.createElement("canvas");
-        canvas.width = Math.ceil(p.parte.ancho * escala);
-        canvas.height = Math.ceil(p.parte.alto * escala);
+        canvas.width = Math.ceil(p.parte.ancho * e);
+        canvas.height = Math.ceil(p.parte.alto * e);
         canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
         const blob = await new Promise<Blob>((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error("toBlob falló"))), "image/png"));
         return URL.createObjectURL(blob);

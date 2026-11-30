@@ -164,7 +164,7 @@ const HORAS = ["10:42", "10:42", "10:43", "10:43", "10:44", "10:44"];
 const ADELANTAR_PRIMER_MENSAJE = 45; // cuadros (1,5 s)
 
 // Lo que escribe la clienta según el rubro de la historia (sin precios ni datos).
-const MENSAJES_RUBRO: Record<string, string[]> = { ropa: ["Hola", "¿Precio?", "¿Hay talla M?"] };
+const MENSAJES_RUBRO: Record<string, string[]> = { ropa: ["Hola", "¿Precio?", "¿Hay talla M?"], pasteleria: ["Hola", "¿Te quedan tortas?", "¿Hacen domicilio?"], belleza: ["Hola", "¿Precio?", "¿Sirve para piel seca?"] };
 
 export function PantallaChat({ frame, fps, d, marca, desdePantalla, escenario }: PropsEscena) {
   const mensajesCliente = (escenario?.rubro && MENSAJES_RUBRO[escenario.rubro]) || marca.chat.cliente;

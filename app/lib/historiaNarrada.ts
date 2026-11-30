@@ -54,7 +54,7 @@ ${texto.trim()}
     conOpciones
       ? `El texto termina pidiendo elegir entre dos opciones (A o B). Además de las frases, devuelve "opciones": {"a": "...", "b": "...", "pregunta_en": N}:
 - "a" y "b": lo esencial de cada opción para un cartel, máximo ${MAX_CARACTERES_OPCION} caracteres cada una, con las palabras del usuario (ej. "Promocionar el post" y "Anuncio nuevo a WhatsApp").
-- "pregunta_en": el índice (desde 0) de la frase con la pregunta ("¿Qué harías tú?"). Después de esa frase va SOLO la invitación a comentar A o B (con lo que el usuario dice que pasa después, ej. que el próximo video sigue con la más votada), como última frase.`
+- "pregunta_en": el índice (desde 0) de la frase con la pregunta ("¿Qué harías tú?"). La pregunta va SOLA en su frase: la "Opción A: ..." y la "Opción B: ..." van cada una en su propia frase ANTES de la pregunta, nunca juntas con ella. Después de la pregunta va SOLO la invitación a comentar A o B (con lo que el usuario dice que pasa después, ej. que el próximo video sigue con la más votada), como última frase.`
       : `El texto no pide elegir entre opciones: "opciones" va en null.`,
     `Escribe también el caption para Instagram ("caption", máx. 2200 caracteres, el gancho en la primera línea; si hay opciones, pide comentar A o B) y "hashtags" (entre 3 y 8, en español, del rubro real del negocio, cada uno empezando con #).`,
     negocio,
@@ -146,6 +146,16 @@ export function problemasDeLaHistoria(texto: string, r: RespuestaHistoria): stri
         else if (v.length > MAX_CARACTERES_OPCION) problemas.push(`La opción ${k.toUpperCase()} ("${v}") tiene ${v.length} caracteres; máximo ${MAX_CARACTERES_OPCION}.`);
       }
       if (!Number.isInteger(o.pregunta_en) || o.pregunta_en < 1 || o.pregunta_en > frases.length - 2) problemas.push(`"pregunta_en" tiene que ser el índice de la frase de la pregunta (entre 1 y ${frases.length - 2}); después solo va la invitación a comentar.`);
+      else {
+        // La pregunta va sola: si viene pegada a una opción, el cartel taparía
+        // la escena de esa opción (revisión del episodio 2: B quedaba bajo el cartel).
+        const pregunta = frases[o.pregunta_en];
+        if (/\bopci[oó]n\s+[ab]\b/i.test(pregunta) || !/\?/.test(pregunta) || contar(pregunta.slice(0, Math.max(0, pregunta.indexOf("¿")))) > 3)
+          problemas.push(`Frase ${o.pregunta_en}: "${pregunta}" tiene que ser SOLO la pregunta ("¿Qué harías tú?"); la opción va en su propia frase, antes.`);
+        // Cada opción en su propia frase, antes de la pregunta.
+        const opcionesAntes = frases.slice(0, o.pregunta_en);
+        for (const letra of ["a", "b"]) if (!opcionesAntes.some((f) => new RegExp(`^\\s*opci[oó]n\\s+${letra}\\b`, "i").test(f))) problemas.push(`La "Opción ${letra.toUpperCase()}: ..." va en su propia frase (empezando con "Opción ${letra.toUpperCase()}"), antes de la pregunta.`);
+      }
     }
   } else if (r.opciones) problemas.push(`"opciones" va en null: el texto no pide elegir entre A y B.`);
   return problemas;

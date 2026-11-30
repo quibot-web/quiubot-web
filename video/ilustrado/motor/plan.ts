@@ -20,7 +20,7 @@ export type FrasePlan = { escena_id: string; acciones: AccionPlan[]; metafora?: 
 // escenario: lo que el código sabe de la historia por la narración (rubro,
 // si se habla de mensajes): cambia las fotos ilustradas, el botón del
 // anuncio y los mensajes del chat. Nunca lo escribe la IA.
-export type EscenarioPlan = { rubro?: "ropa" | "pasteleria"; mensajes?: boolean };
+export type EscenarioPlan = { rubro?: "ropa" | "pasteleria" | "belleza"; mensajes?: boolean };
 // Ilustraciones por escena generadas con IA (fase 1, 30 nov 2026): una
 // imagen por frase, a pantalla completa ENCIMA del mundo del kit mientras
 // dura esa frase. Si una frase no tiene ilustración, se ve el kit de

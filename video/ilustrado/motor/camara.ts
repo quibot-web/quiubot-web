@@ -674,7 +674,9 @@ export function planDeCamara(tomas: Toma[], total: number, fps: number, opciones
     // respecto a la voz y el atraso se acumula (v4: ~3 s al final).
     // También entre un lugar del kit y otra isla (sin puerta): un viaje
     // cruzaría el mundo oscuro con encuadres a medias (caras cortadas).
-    if (opciones?.esKit(ta.escena) || opciones?.esKit(tb.escena)) {
+    // Y hacia o desde el cartel de opciones: corte (el viaje cruzaba el
+    // mundo oscuro y dejaba un cuadro vacío antes del cartel).
+    if (opciones?.esKit(ta.escena) || opciones?.esKit(tb.escena) || ta.escena === "opciones" || tb.escena === "opciones") {
       const T = Math.max(tb.desde, llegadaAnterior + CORTE_MINIMO_KIT);
       const durA = T - 1 - llegadaAnterior;
       puntos.push({ cuadro: T - 1, ...(esKitToma(ta) ? finKit(a, durA) : acercar(a, empuje(durA), ta.celular ? "arriba" : "centro")) });
