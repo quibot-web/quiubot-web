@@ -65,7 +65,9 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
   // todo está listo: así cada <img> nace con su imagen ya disponible y el
   // cuadro 0 sale completo (nunca el celular en blanco).
   const { delayRender, continueRender } = useDelayRender();
-  const [espera] = useState(() => delayRender("Precargando imágenes del reel ilustrado"));
+  // Con la pestaña oculta el navegador frena la precarga: más plazo (si no,
+  // pasados ~28 s el reel caía al estilo de siempre, sin ilustración).
+  const [espera] = useState(() => delayRender("Precargando imágenes del reel ilustrado", { timeoutInMilliseconds: 120_000, retries: 1 }));
   const [listo, setListo] = useState<{ recursos: RecursosGenerados; foto: string; kit: ImagenesKit; ia: Record<string, string> } | null>(null);
   useEffect(() => {
     let vigente = true;

@@ -76,8 +76,9 @@ export function svgCuerpo(a: AspectoPersonaje, conPiernas = true): ParteSvg {
     // Pantalón (ropa2) hasta los zapatos, cinturón, y arriba según quién es.
     partes.push(`<path d="M${cx - c - 4} ${t.y1 - 30} L${cx - c - 8} ${pi.y0 + 40} L${cx + c + 8} ${pi.y0 + 40} L${cx + c + 4} ${t.y1 - 30} Z" fill="${ropa2}"/>`);
     partes.push(`<rect x="${cx - c - 4}" y="${t.y1 - 34}" width="${t.cintura + 8}" height="16" fill="${oscurecer(ropa2, 0.35)}"/>`);
-    const conChaqueta = a.tipo === "cliente" || a.tipo === "emprendedor" || a.tipo === "emprendedora" || esMayor(a.tipo);
-    const camisa = conChaqueta ? "#F2F0EA" : ropa;
+    const conChaqueta = a.tipo === "cliente" || a.tipo === "emprendedor" || a.tipo === "emprendedora" || a.tipo === "influencer" || esMayor(a.tipo);
+    // La influencer: top oscuro bajo la chaqueta (estilo propio).
+    const camisa = a.tipo === "influencer" ? "#2B2233" : conChaqueta ? "#F2F0EA" : ropa;
     partes.push(`<path d="M${cx - h} ${t.y0 + 40} Q${cx - h} ${t.y0} ${cx - h + 40} ${t.y0} L${cx + h - 40} ${t.y0} Q${cx + h} ${t.y0} ${cx + h} ${t.y0 + 40} L${cx + c + 4} ${t.y1 - 26} L${cx - c - 4} ${t.y1 - 26} Z" fill="${camisa}"/>`);
     partes.push(`<path d="M${cx + 30} ${t.y0} L${cx + h - 40} ${t.y0} Q${cx + h} ${t.y0} ${cx + h} ${t.y0 + 40} L${cx + c + 4} ${t.y1 - 26} L${cx + 40} ${t.y1 - 26} Z" fill="${oscurecer(camisa, 0.1)}"/>`);
     // Cuello de camisa.
@@ -95,6 +96,12 @@ export function svgCuerpo(a: AspectoPersonaje, conPiernas = true): ParteSvg {
         partes.push(`<path d="M${cx + l * 26} ${t.y0} L${cx + l * (h - 40)} ${t.y0} Q${cx + l * h} ${t.y0} ${cx + l * h} ${t.y0 + 40} L${cx + l * (c + 10)} ${t.y1 - 10} L${cx + l * 30} ${t.y1 - 10} Z" fill="${l > 0 ? oscurecer(ropa, 0.12) : ropa}"/>`);
       }
       if (esMayor(a.tipo)) for (let i = 0; i < 3; i++) partes.push(`<circle cx="${cx - 38}" cy="${t.y0 + 60 + i * 50}" r="7" fill="${oscurecer(ropa, 0.35)}"/>`);
+      // Influencer: chaqueta corta, collar dorado con dije y cinturón de cadena.
+      if (a.tipo === "influencer") {
+        partes.push(`<rect x="${cx - c - 6}" y="${t.y1 - 70}" width="${t.cintura + 12}" height="44" fill="#2B2233"/>`);
+        partes.push(`<path d="M${cx - 30} ${t.y0 + 4} Q${cx} ${t.y0 + 70} ${cx + 30} ${t.y0 + 4}" stroke="#E8C34A" stroke-width="5" fill="none"/><path d="${estrella(cx, t.y0 + 66, 14, 6)}" fill="#E8C34A"/>`);
+        for (let i = 0; i < 6; i++) partes.push(`<circle cx="${cx - c + 14 + i * ((t.cintura - 28) / 5)}" cy="${t.y1 - 26}" r="6" fill="#E8C34A"/>`);
+      }
       // Emprendedor/a: saco de solapas, con un bolsillo y un botón.
       if (a.tipo === "emprendedor" || a.tipo === "emprendedora") {
         for (const l of [-1, 1]) partes.push(`<path d="M${cx + l * 26} ${t.y0} L${cx + l * 50} ${t.y0 + 70} L${cx + l * 30} ${t.y0 + 110}" stroke="${oscurecer(ropa, 0.3)}" stroke-width="7" fill="none"/>`);
@@ -188,7 +195,10 @@ export function svgCabeza(a: AspectoPersonaje): ParteSvg {
   }
   if (a.peinado === "mono") detras.push(`<circle cx="${cx}" cy="${cy - ry - 22}" r="${rx * 0.5}" fill="${pelo}"/><circle cx="${cx + 10}" cy="${cy - ry - 18}" r="${rx * 0.36}" fill="${peloOscuro}"/>`);
   // Orejas y cara (con el lado derecho un poco más oscuro).
-  const orejas = [-1, 1].map((l) => `<ellipse cx="${cx + l * rx}" cy="${cy + 14}" rx="18" ry="24" fill="${l > 0 ? oscurecer(piel, 0.1) : piel}"/>`).join("");
+  const orejas =
+    [-1, 1].map((l) => `<ellipse cx="${cx + l * rx}" cy="${cy + 14}" rx="18" ry="24" fill="${l > 0 ? oscurecer(piel, 0.1) : piel}"/>`).join("") +
+    // La influencer: aretes de argolla dorados.
+    (a.tipo === "influencer" ? [-1, 1].map((l) => `<circle cx="${cx + l * (rx + 4)}" cy="${cy + 56}" r="18" fill="none" stroke="#E8C34A" stroke-width="6"/>`).join("") : "");
   const cara = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${piel}"/><path d="M${cx + rx * 0.35} ${cy - ry * 0.94} A${rx} ${ry} 0 0 1 ${cx + rx * 0.35} ${cy + ry * 0.94} Q${cx + rx * 0.75} ${cy} ${cx + rx * 0.35} ${cy - ry * 0.94} Z" fill="${oscurecer(piel, 0.08)}"/>`;
   // Flequillo / tapa de pelo por delante.
   const tapa =

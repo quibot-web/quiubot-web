@@ -28,6 +28,22 @@ export function conTimeout<T>(promesa: Promise<T>, ms: number, mensajeTimeout: s
   return Promise.race([promesa, timeout]).finally(() => clearTimeout(timer)) as Promise<T>;
 }
 
+// El análisis de calidad (no los re-renders) con su plazo; si se pasa, se
+// reintenta UNA vez con el doble de plazo antes de marcar error (staging,
+// 30 nov 2026: el plazo de 2 min envolvía también el re-render, que en un
+// navegador lento tarda decenas de minutos, y el reel fallaba siempre).
+export const PLAZO_ANALISIS_CALIDAD_MS = 120_000;
+export const MENSAJE_CALIDAD_TARDO = "El control de calidad tardó demasiado.";
+export async function analizarConPlazo<T>(analizar: () => Promise<T>, plazoMs = PLAZO_ANALISIS_CALIDAD_MS, alReintentar?: () => void): Promise<T> {
+  try {
+    return await conTimeout(analizar(), plazoMs, MENSAJE_CALIDAD_TARDO);
+  } catch (err) {
+    if (!(err instanceof Error) || err.message !== MENSAJE_CALIDAD_TARDO) throw err;
+    alReintentar?.();
+    return conTimeout(analizar(), plazoMs * 2, `${MENSAJE_CALIDAD_TARDO} (se reintentó una vez con más plazo)`);
+  }
+}
+
 function esperarEventoVideo(video: HTMLVideoElement, evento: "loadedmetadata" | "seeked", ms: number): Promise<boolean> {
   return new Promise((resolve) => {
     let resuelto = false;

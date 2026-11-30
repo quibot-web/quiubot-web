@@ -24,7 +24,7 @@ export function esExtra(id: string): boolean {
 // admite: chequeo extra del que llama (el registro verifica que la cartelera
 // siga teniendo un plano limpio con el extra puesto).
 // Otros lugares (tanda 2): gente de fondo, de pie, que encaja con el lugar.
-export const MIN_PERSONAJES: Record<Exclude<ComposicionKit["fondo"], "salon">, number> = { tienda: 3, calle: 3, cocina: 2, tienda_ropa: 2, pasteleria: 2, tienda_belleza: 2 };
+export const MIN_PERSONAJES: Record<Exclude<ComposicionKit["fondo"], "salon">, number> = { tienda: 3, calle: 3, cocina: 2, tienda_ropa: 2, pasteleria: 2, tienda_belleza: 2, estudio: 1 };
 const EXTRAS_DE: Record<Exclude<ComposicionKit["fondo"], "salon">, PersonajeKit["tipo"][]> = {
   tienda: ["cliente", "abuela", "mama", "papa", "emprendedora"],
   calle: ["cliente", "papa", "abuela", "nino", "mama"],
@@ -32,6 +32,7 @@ const EXTRAS_DE: Record<Exclude<ComposicionKit["fondo"], "salon">, PersonajeKit[
   tienda_ropa: ["cliente", "mama", "emprendedora"],
   pasteleria: ["cliente", "mama", "abuela", "nina"],
   tienda_belleza: ["cliente", "mama", "abuela"],
+  estudio: ["cliente"],
 };
 
 export function completarAmbiente(c: ComposicionKit, semilla: string, admite: (c: ComposicionKit) => boolean = () => true): ComposicionKit {
@@ -130,4 +131,15 @@ function completarOtroLugar(c: ComposicionKit, semilla: string, admite: (c: Comp
     faltan--;
   }
   return actual;
+}
+
+// La influencer siempre "graba": si en su lugar no hay aro de luz ni
+// trípode y tiene las manos libres, lleva su celular en la mano (tanda 4).
+export function conCelularDeInfluencer(c: ComposicionKit): ComposicionKit {
+  if (c.objetos.some((o) => o.tipo === "aro_de_luz" || o.tipo === "tripode")) return c;
+  const libres = c.personajes.filter((p) => p.tipo === "influencer" && !p.sentado_en && !c.objetos.some((o) => o.en_mano_de === p.id));
+  if (!libres.length || c.objetos.length + libres.length > 10) return c;
+  const objetos = [...c.objetos, ...libres.map((p): ObjetoKit => ({ id: `celular_${p.id}`.slice(0, 21), tipo: "celular", en_mano_de: p.id, plano: "frente", visible: true }))];
+  const prueba = { ...c, objetos };
+  return problemasComposicion(prueba).length ? c : prueba;
 }

@@ -9,7 +9,8 @@ import { z } from "zod";
 
 // ---------- Personajes ----------
 // Tanda 2 (24 nov 2026): personajes de negocio y de familia.
-export const TIPOS_PERSONAJE = ["profesora", "nino", "nina", "vendedor", "vendedora", "cliente", "emprendedor", "emprendedora", "mama", "papa", "abuela", "abuelo"] as const;
+// Tanda 4 (30 nov 2026): "influencer" (creadora de contenido, estilo propio).
+export const TIPOS_PERSONAJE = ["profesora", "nino", "nina", "vendedor", "vendedora", "cliente", "emprendedor", "emprendedora", "mama", "papa", "abuela", "abuelo", "influencer"] as const;
 export type TipoPersonaje = (typeof TIPOS_PERSONAJE)[number];
 export const NOMBRE_PERSONAJE: Record<TipoPersonaje, string> = {
   profesora: "una profesora",
@@ -24,6 +25,7 @@ export const NOMBRE_PERSONAJE: Record<TipoPersonaje, string> = {
   papa: "un papá",
   abuela: "una abuela",
   abuelo: "un abuelo",
+  influencer: "una influencer (creadora de contenido: chaqueta corta, aretes grandes; graba con el celular o frente al aro de luz)",
 };
 export const esAdulto = (t: TipoPersonaje) => t !== "nino" && t !== "nina";
 export const esMayor = (t: TipoPersonaje) => t === "abuela" || t === "abuelo";
@@ -41,6 +43,7 @@ export const ROPA_DE_TIPO: Record<TipoPersonaje, "falda" | "pantalon" | "vestido
   abuelo: "pantalon",
   nina: "vestido",
   nino: "pantaloneta",
+  influencer: "pantalon",
 };
 
 // "parado" es la pose base (sin acción). "ofrecer" (tender algo con la
@@ -83,7 +86,7 @@ export type Accesorio = (typeof ACCESORIOS)[number];
 
 // ---------- Lugares ----------
 // Tanda 3 (30 nov 2026): pastelería y tienda de belleza.
-export const FONDOS = ["salon", "tienda", "cocina", "calle", "tienda_ropa", "pasteleria", "tienda_belleza"] as const;
+export const FONDOS = ["salon", "tienda", "cocina", "calle", "tienda_ropa", "pasteleria", "tienda_belleza", "estudio"] as const;
 export type Fondo = (typeof FONDOS)[number];
 export const NOMBRE_FONDO: Record<Fondo, string> = {
   salon: "un salón de clases",
@@ -93,6 +96,7 @@ export const NOMBRE_FONDO: Record<Fondo, string> = {
   tienda_ropa: "una tienda de ropa por dentro (ropa colgada en barras, maniquí, espejo, probador, puerta de vidrio)",
   pasteleria: "una pastelería por dentro (repisas con tortas y postres, horno, lámparas colgantes, puerta de vidrio)",
   tienda_belleza: "una tienda de belleza y cosméticos por dentro (estantería de cremas y frascos, tocador con espejo y luces, puerta de vidrio)",
+  estudio: "un estudio de grabación (pared lisa con luz suave, fondo de papel, luces en sus pies, un aro de luz y un trípode)",
 };
 // Luz del lugar: de día (por defecto) o de noche (ventanas oscuras, lámparas
 // encendidas, luz cálida y sombras suaves). La pide la narración: "noche",
@@ -174,8 +178,8 @@ export const LUGARES_DE_OBJETO: Partial<Record<TipoObjeto, readonly Fondo[]>> = 
   vitrina_postres: ["pasteleria"],
   horno: ["pasteleria", "cocina"],
   tocador: ["tienda_belleza"],
-  aro_de_luz: ["tienda_belleza", "tienda_ropa", "pasteleria", "tienda", "cocina", "salon"],
-  tripode: ["tienda_belleza", "tienda_ropa", "pasteleria", "tienda", "cocina", "salon"],
+  aro_de_luz: ["tienda_belleza", "tienda_ropa", "pasteleria", "tienda", "cocina", "salon", "estudio"],
+  tripode: ["tienda_belleza", "tienda_ropa", "pasteleria", "tienda", "cocina", "salon", "estudio"],
 };
 export const MOTIVOS_DIBUJO = ["sol_casa", "flor", "gato", "arcoiris", "arbol", "cohete", "pez", "corazon", "mariposa", "barco", "estrella", "perro"] as const;
 export type MotivoDibujo = (typeof MOTIVOS_DIBUJO)[number];

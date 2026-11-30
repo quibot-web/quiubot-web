@@ -25,7 +25,7 @@ const prota = { id: "prota", tipo: "emprendedora", posicion: "centro", plano: "f
 describe("tanda 3: lugares nuevos y luz de noche", () => {
   it("todos los lugares se dibujan de día y de noche; de noche los vidrios y el cielo se oscurecen", () => {
     for (const f of FONDOS) {
-      if (f === "salon") continue;
+      if (f === "salon" || f === "estudio") continue; // el estudio no tiene vidrios: su noche es la capa
       const dia = svgFondo(f, "crema")!.svg;
       const noche = svgFondo(f, "crema", true)!.svg;
       expect(dia.length).toBeGreaterThan(1000);
@@ -223,5 +223,34 @@ describe("tanda 3: la pregunta final", () => {
     const { puntos } = planDeCamara([celular, cartel], 300, 30, { esKit: () => false, pantalla: null, encuadreKit: () => null });
     const iLlega = puntos.findIndex((p) => p.x === 3000);
     expect(puntos[iLlega].cuadro - puntos[iLlega - 1].cuadro).toBe(1);
+  });
+});
+
+describe("tanda 4: influencer, estudio y plano de la plata", () => {
+  it("la influencer es un tipo propio (ficha válida) y, sin aro ni trípode, lleva su celular en la mano", async () => {
+    const { conCelularDeInfluencer } = await import("./ambiente");
+    expect(FichaKitSchema.safeParse({ nombre: "Vale", tipo: "influencer", piel: "morena", pelo: "negro", peinado: "mono", ropa: "rosado", ropa2: "azul", accesorio: "ninguno" }).success).toBe(true);
+    const sola = comp({ fondo: "tienda_belleza", personajes: [{ ...prota, id: "influ", tipo: "influencer" }], objetos: [] });
+    expect(conCelularDeInfluencer(sola).objetos).toEqual([expect.objectContaining({ tipo: "celular", en_mano_de: "influ" })]);
+    const conAro = comp({ fondo: "estudio", personajes: [{ ...prota, id: "influ", tipo: "influencer", posicion: "izquierda" }], objetos: [{ id: "aro", tipo: "aro_de_luz", lugar: "piso_derecha" }] });
+    expect(conCelularDeInfluencer(conAro).objetos).toHaveLength(1);
+    expect(svgRetrato({ tipo: "influencer", piel: "morena", pelo: "negro", peinado: "mono", ropa: "rosado", ropa2: "azul", accesorio: "ninguno" })).toContain("#E8C34A"); // aretes y collar
+  });
+
+  it("el estudio se dibuja (de noche, con su capa de noche)", () => {
+    expect(svgFondo("estudio", "celeste")!.svg.length).toBeGreaterThan(1000);
+    // Sin vidrios: de noche lo oscurece la capa de noche (con sus pozos de luz).
+    const noche = ubicarComposicion(comp({ fondo: "estudio", luz: "noche", personajes: [prota], objetos: [] }), "s");
+    expect(piezasDeComposicion(noche).some((p) => p.clave === clave.capaNoche(noche))).toBe(true);
+  });
+
+  it("cuando la plata vuela a la billetera de alguien, la cámara la encuadra en plano medio (no de cuerpo entero)", () => {
+    const cu = ubicarComposicion(
+      comp({ fondo: "tienda_ropa", personajes: [{ ...prota, posicion: "centro_izquierda" }], objetos: [{ id: "m", tipo: "mostrador", lugar: "piso_centro_derecha" }, { id: "billetes", tipo: "billetes", sobre: "m" }, { id: "billetera", tipo: "billetera", en_mano_de: "prota" }] }),
+      ""
+    );
+    const foco = accionesDeComposicion(cu)["billetes.se_guardan"].foco;
+    const u = cu.personajes[0];
+    expect(foco.y + foco.alto).toBeLessThan(u.pies - 150); // no llega a los pies
   });
 });

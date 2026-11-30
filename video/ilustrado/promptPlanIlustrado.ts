@@ -30,7 +30,7 @@ const METAFORAS_KIT = [
   "ventas, clientes que compran -> clientes que entran (entra) y se llevan algo (bolsa en_mano_de ellos con visible:false y <bolsa>.aparece)",
   "esperar, demora, clientes que se van -> un cliente que se_aburre y se_va mientras prota mira_el_celular",
   "hornear, preparar, producir -> horno.hornea en la pastelería o la cocina",
-  "una influencer, grabar videos, seguidores -> aro_de_luz.se_enciende, tripode.graba y tripode.suben_corazones, con la influencer (una cliente o vendedora) frente al trípode",
+  "una influencer, grabar videos, seguidores -> el personaje tipo \"influencer\" en el \"estudio\" (o en el negocio) con aro_de_luz.se_enciende, tripode.graba y tripode.suben_corazones; si no hay aro ni trípode, ella lleva su celular en la mano",
   "un logro, algo que salió bien -> prota feliz o celebra (solo si la frase lo dice)",
   "dudar, pensar, decidir -> prota.piensa (la mano en el mentón)",
   "anuncios, publicaciones, likes, mensajes, WhatsApp -> el celular (feed, publicacion, chat), y si se puede antes prota sosteniéndolo (celular en_mano_de prota + prota.mira_el_celular)",

@@ -411,3 +411,36 @@ export function svgCapaNoche(fondo: Fondo): ParteSvg {
   const cuerpo = `<rect x="0" y="0" width="${w}" height="${h}" fill="#141A3C" opacity="0.66" mask="url(#m)"/>${luces.map((l) => `<circle cx="${l.x - ox}" cy="${l.y - oy}" r="${l.r * 0.9}" fill="url(#calida)"/>`).join("")}`;
   return parte(w, h, cuerpo, { x: 0, y: 0 }, defs);
 }
+
+// ---------- Estudio de grabación (tanda 4, 30 nov 2026) ----------
+// Pared lisa con una luz suave detrás, fondo de papel que baja y se curva
+// al piso, un softbox y una cámara en trípode a la izquierda, un aro de luz
+// y una planta a la derecha. Sin puerta: se entra y se sale por el costado.
+export const PUERTA_ESTUDIO = 2120;
+export function svgEstudio(pared: Pared): ParteSvg {
+  const c = PAREDES[pared];
+  const s: string[] = [];
+  const defs = `<radialGradient id="luzEstudio" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>`;
+  s.push(`<rect x="0" y="0" width="${W}" height="${Y_PARED}" fill="${c}"/>`);
+  // Piso de cemento pulido.
+  s.push(`<rect x="0" y="${Y_PARED}" width="${W}" height="${H - Y_PARED}" fill="#D9D4DC"/>`);
+  for (const y of [1120, 1230, 1370]) s.push(`<rect x="0" y="${y}" width="${W}" height="3" fill="#C6C0CA"/>`);
+  // Fondo de papel: barra con el rollo, papel que cae y se curva al piso.
+  const papel = aclarar(c, 0.55);
+  s.push(`<rect x="560" y="70" width="1080" height="16" rx="8" fill="#3B3F48"/><rect x="580" y="58" width="1040" height="40" rx="20" fill="${oscurecer(papel, 0.06)}"/>`);
+  s.push(`<path d="M600 96 H1600 V${Y_PARED} Q1600 ${Y_PARED + 150} 1640 ${Y_PARED + 230} H560 Q600 ${Y_PARED + 150} 600 ${Y_PARED} Z" fill="${papel}"/>`);
+  s.push(`<ellipse cx="1100" cy="560" rx="620" ry="520" fill="url(#luzEstudio)"/>`);
+  // Izquierda: cámara en trípode y softbox.
+  s.push(`<path d="M200 ${Y_PARED + 10} L130 ${Y_PARED + 200} M200 ${Y_PARED + 10} L270 ${Y_PARED + 200} M200 ${Y_PARED + 10} L205 ${Y_PARED + 210}" stroke="#2F2A3A" stroke-width="10" stroke-linecap="round"/><rect x="192" y="640" width="16" height="${Y_PARED - 630}" fill="#3B3F48"/>`);
+  s.push(`<rect x="140" y="560" width="130" height="86" rx="12" fill="#2F2A3A"/><circle cx="205" cy="603" r="30" fill="#5A5F68"/><circle cx="205" cy="603" r="16" fill="#9FB8D6"/><rect x="150" y="548" width="34" height="16" rx="4" fill="#2F2A3A"/><circle cx="252" cy="574" r="6" fill="#E53935"/>`);
+  s.push(`<path d="M420 ${Y_PARED + 20} L370 ${Y_PARED + 200} M420 ${Y_PARED + 20} L470 ${Y_PARED + 200}" stroke="#2F2A3A" stroke-width="9" stroke-linecap="round"/><rect x="413" y="420" width="14" height="${Y_PARED - 400}" fill="#3B3F48"/>`);
+  s.push(`<path d="M330 250 L510 250 L540 430 L300 430 Z" fill="#4A4F57"/><path d="M345 262 L495 262 L522 418 L318 418 Z" fill="#FFFDF4"/>`);
+  // Derecha: aro de luz (encendido) y una planta.
+  const ax = 1880, ay = 420, ar = 150;
+  s.push(`<path d="M${ax} ${Y_PARED - 20} L${ax - 110} ${Y_PARED + 190} M${ax} ${Y_PARED - 20} L${ax + 110} ${Y_PARED + 190} M${ax} ${Y_PARED - 20} L${ax} ${Y_PARED + 200}" stroke="#2F2A3A" stroke-width="10" stroke-linecap="round"/><rect x="${ax - 8}" y="${ay + ar}" width="16" height="${Y_PARED - ay - ar}" fill="#3B3F48"/>`);
+  s.push(`<circle cx="${ax}" cy="${ay}" r="${ar + 40}" fill="#FFF6D8" opacity="0.35"/><circle cx="${ax}" cy="${ay}" r="${ar}" fill="none" stroke="#3B3F48" stroke-width="46"/><circle cx="${ax}" cy="${ay}" r="${ar}" fill="none" stroke="#FFFDF0" stroke-width="28"/>`);
+  s.push(`<rect x="2050" y="${Y_PARED - 150}" width="110" height="140" rx="14" fill="#C98E62"/>`);
+  for (const [dx, a] of [[-40, -28], [0, 0], [40, 28], [-18, -12], [20, 12]] as const) s.push(`<ellipse cx="${2105 + dx}" cy="${Y_PARED - 230}" rx="24" ry="88" fill="#3FA66B" transform="rotate(${a} ${2105 + dx} ${Y_PARED - 160})"/>`);
+  s.push(`<rect x="0" y="${Y_PARED}" width="${W}" height="18" fill="rgba(60,40,60,0.12)"/>`);
+  return parte(W, H, s.join(""), { x: 0, y: 0 }, defs);
+}

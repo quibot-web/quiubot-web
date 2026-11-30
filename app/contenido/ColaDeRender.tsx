@@ -8,7 +8,8 @@ import type { PublicacionOrganica } from "@/app/lib/contenido";
 import type { Guion } from "@/video/guion.schema";
 import type { MediosResueltos } from "@/video/escenas/tipos";
 import {
-  conTimeout,
+  analizarConPlazo,
+  PLAZO_ANALISIS_CALIDAD_MS,
   extraerCuadrosClave,
   audioEstaEnSilencio,
   encontrarSilenciosLargos,
@@ -19,7 +20,6 @@ import {
   type ClasificacionQC,
 } from "@/app/lib/videoOrganico/controlCalidadCliente";
 
-const TIMEOUT_FASE_CONTROL_CALIDAD_MS = 120_000;
 
 // Commit 4c del plan -- render en cola y subida. Vive en el calendario
 // (no en la revisión): "apenas se aprueba una pieza, entra sola a la
@@ -64,6 +64,10 @@ export default function ColaDeRender({
   // fijo (pedido explícito del plan). Antes de tener una medición real
   // no se muestra ningún tiempo estimado.
   const [segundosPorSegundoDeVideo, setSegundosPorSegundoDeVideo] = useState<number | null>(null);
+  // La pestaña (o la ventana, tapada o minimizada) estuvo oculta mientras se
+  // preparaba un video: Chrome lo frena muchísimo (medido 30 nov 2026: a la
+  // vista 2,4x; oculta, más de 60x). Se le explica al volver.
+  const [estuvoOculta, setEstuvoOculta] = useState(false);
   // Qué navegador renderiza (Safari y Chrome rinden distinto).
   const navegador = useNombreNavegador() ?? "este navegador";
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
@@ -273,12 +277,13 @@ export default function ColaDeRender({
           // vuelve a renderizar Y a correr el control de calidad de
           // nuevo antes de aceptar el resultado -- ver el comentario en
           // controlCalidadCliente.ts sobre el bug real de esta ronda.
-          const resultadoLoop = await conTimeout(
-            ejecutarControlDeCalidadConReintentos<Guion, Blob>({
+          // El plazo es solo para cada análisis (con un reintento con más
+          // plazo); los re-renders del ciclo tienen su propia barra.
+          const resultadoLoop = await ejecutarControlDeCalidadConReintentos<Guion, Blob>({
               blobInicial: blob,
               guionInicial: guion,
               crudo: controlCalidadActual?.crudo,
-              correrQC: (b, g) => correrControlDeCalidad(b, g, ultimaDuracionS, ultimoFueIlustrado, pieza.id),
+              correrQC: (b, g) => analizarConPlazo(() => correrControlDeCalidad(b, g, ultimaDuracionS, ultimoFueIlustrado, pieza.id), PLAZO_ANALISIS_CALIDAD_MS, () => actualizarEstado(pieza.id, { fase: "control_calidad" })),
               recompactar: async (g, crudo, limites) => {
                 const resRecompactar = await fetch(`/api/contenido/${pieza.id}/recompactar`, {
                   method: "POST",
@@ -295,11 +300,13 @@ export default function ColaDeRender({
                 });
                 return guionRecompactado;
               },
-              rerenderizar: async (g) => (await renderizarConGuion(g)).blob,
-            }),
-            TIMEOUT_FASE_CONTROL_CALIDAD_MS,
-            "El control de calidad tardó demasiado."
-          );
+              rerenderizar: async (g) => {
+                actualizarEstado(pieza.id, { fase: "renderizando", progreso: 0 });
+                const nuevo = (await renderizarConGuion(g)).blob;
+                actualizarEstado(pieza.id, { fase: "control_calidad" });
+                return nuevo;
+              },
+            });
 
           guion = resultadoLoop.guion;
           blob = resultadoLoop.blob;
@@ -384,7 +391,11 @@ export default function ColaDeRender({
   );
 
   useEffect(() => {
-    const alCambiarVisibilidad = () => setPestanaOculta(document.visibilityState === "hidden");
+    const alCambiarVisibilidad = () => {
+      const oculta = document.visibilityState === "hidden";
+      setPestanaOculta(oculta);
+      if (oculta && procesandoRef.current) setEstuvoOculta(true);
+    };
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
     return () => document.removeEventListener("visibilitychange", alCambiarVisibilidad);
   }, []);
@@ -468,11 +479,15 @@ export default function ColaDeRender({
       })}
       {procesando && pestanaOculta ? (
         <p style={{ fontSize: 12, color: "#8A6416", background: "#FEF6E7", border: "1px solid #F0C36D", borderRadius: 8, padding: "8px 10px", marginTop: 8 }}>
-          🟡 Esta pestaña está en segundo plano -- el render sigue, pero va más lento. Vuelve aquí para que termine antes.
+          Esta pestaña está en segundo plano: Chrome casi detiene el video mientras no la miras. Vuelve aquí para que termine.
+        </p>
+      ) : procesando && estuvoOculta ? (
+        <p style={{ fontSize: 12, color: "#8A6416", background: "#FEF6E7", border: "1px solid #F0C36D", borderRadius: 8, padding: "8px 10px", marginTop: 8 }}>
+          Mientras esta pestaña estuvo oculta (otra pestaña, otra ventana encima o Chrome minimizado), el video casi no avanzó. Déjala a la vista hasta que termine.
         </p>
       ) : (
         <p style={{ fontSize: 11, color: "#888", marginTop: 8 }}>
-          Deja esta pestaña abierta en primer plano hasta que termine -- si la minimizas o cambias de pestaña, puede demorar más (no se rompe, solo se hace más lento).
+          Deja esta pestaña abierta y a la vista hasta que termine: si cambias de pestaña, pones otra ventana encima o minimizas Chrome, el navegador frena el video y puede tardar muchas veces más.
         </p>
       )}
     </div>

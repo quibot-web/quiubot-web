@@ -240,7 +240,9 @@ export async function generarVozYTiempos(narraciones: { id: string; narracion: s
 
 async function vozYTiemposPorTrozos(narraciones: { id: string; narracion: string }[], params: ParametrosRegenerarVoz): Promise<ResultadoVozYTiempos> {
   const voz = await generarVozPorTrozos(narraciones, { openaiKey: params.openaiKey, voz: params.voz, cloudinary: params.cloudinary });
-  const alineacion = alinearPalabras(narraciones, voz.palabras);
+  // Una voz por frase: cada frase ya trae sus palabras dentro de su propia
+  // voz medida (nunca hace falta alinear todo junto). Respaldo: alinear.
+  const alineacion = voz.palabrasPorEscena ? { palabrasPorEscena: voz.palabrasPorEscena, puntaje: voz.puntaje ?? 1 } : alinearPalabras(narraciones, voz.palabras);
   const avisos = [...voz.avisos];
   const { palabrasPorEscena: palabrasPorEscenaCrudo, puntaje } = alineacion;
   let campos = construirCamposDeTiempo(palabrasPorEscenaCrudo, voz.silencios);

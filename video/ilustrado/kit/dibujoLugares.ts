@@ -6,7 +6,7 @@
 import { PAREDES, type Fondo, type Pared } from "./catalogoKit";
 import { aclarar, oscurecer, type ParteSvg } from "./dibujoPersonaje";
 import { COLOR_LINEA_PISO, COLOR_PISO, SALON } from "./dibujoObjetos";
-import { PUERTA_TANDA3, aNoche, svgPasteleria, svgTiendaBelleza } from "./dibujoTanda3";
+import { PUERTA_ESTUDIO, PUERTA_TANDA3, aNoche, svgEstudio, svgPasteleria, svgTiendaBelleza } from "./dibujoTanda3";
 
 const svg = (ancho: number, alto: number, cuerpo: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${cuerpo}</svg>`;
 const { ancho: W, alto: H } = SALON;
@@ -14,7 +14,7 @@ const Y_PARED = SALON.pared.y1;
 
 // Por dónde entra y sale la gente (x en la isla). El que entra aparece ahí
 // y camina a su lugar; el que se va camina hasta ahí y desaparece.
-export const PUERTA_X: Record<Fondo, number> = { salon: 2120, tienda: 330, cocina: 2060, calle: 1100, tienda_ropa: 330, pasteleria: PUERTA_TANDA3, tienda_belleza: PUERTA_TANDA3 };
+export const PUERTA_X: Record<Fondo, number> = { salon: 2120, tienda: 330, cocina: 2060, calle: 1100, tienda_ropa: 330, pasteleria: PUERTA_TANDA3, tienda_belleza: PUERTA_TANDA3, estudio: PUERTA_ESTUDIO };
 
 // La hoja de cada puerta (lo que se abre, en coordenadas de la isla) y el
 // color del vano al abrirla: quien entra o se va cruza la puerta abierta
@@ -67,6 +67,7 @@ export function coloresEntorno(fondo: Fondo, pared: Pared): ColoresEntorno {
   if (fondo === "tienda_ropa") return { arriba: aclarar(c, 0.35), pared: c, zocalo: oscurecer(c, 0.1), piso: "#DDBB92", lineaPiso: "#C79E72", techo: true, abajo: "#DDBB92" };
   if (fondo === "pasteleria") return { arriba: aclarar(c, 0.35), pared: c, zocalo: "#FBF4EF", piso: "#F3E6DC", lineaPiso: "#E2CBBE", techo: true, abajo: "#F3E6DC" };
   if (fondo === "tienda_belleza") return { arriba: aclarar(c, 0.35), pared: c, zocalo: oscurecer(c, 0.08), piso: "#E9D3BA", lineaPiso: "#D2B596", techo: true, abajo: "#E9D3BA" };
+  if (fondo === "estudio") return { arriba: aclarar(c, 0.35), pared: c, zocalo: null, piso: "#D9D4DC", lineaPiso: "#C6C0CA", techo: true, abajo: "#D9D4DC" };
   return { arriba: aclarar(c, 0.35), pared: c, zocalo: oscurecer(c, 0.12), piso: COLOR_PISO, lineaPiso: COLOR_LINEA_PISO, techo: true, abajo: COLOR_PISO };
 }
 
@@ -467,5 +468,6 @@ function fondoDeDia(fondo: Fondo, pared: Pared): ParteSvg | null {
   if (fondo === "tienda_ropa") return svgTiendaRopa(pared);
   if (fondo === "pasteleria") return svgPasteleria(pared);
   if (fondo === "tienda_belleza") return svgTiendaBelleza(pared);
+  if (fondo === "estudio") return svgEstudio(pared);
   return null;
 }

@@ -50,6 +50,7 @@ export const ISLA_KIT: Record<Fondo, { ancho: number; alto: number }> = {
   tienda_ropa: { ancho: SALON.ancho, alto: SALON.alto },
   pasteleria: { ancho: SALON.ancho, alto: SALON.alto },
   tienda_belleza: { ancho: SALON.ancho, alto: SALON.alto },
+  estudio: { ancho: SALON.ancho, alto: SALON.alto },
 };
 
 export const POS_X = { izquierda: 360, centro_izquierda: 740, centro: 1100, centro_derecha: 1460, derecha: 1840 } as const;
@@ -58,7 +59,7 @@ const ESCALA = { frente: 1, fondo: 0.8 } as const;
 // Los niños, un poco más grandes en el mundo: con el zoom máximo de la
 // cámara un niño solo ocupaba el 47 % de la pantalla (el mínimo es 50 %).
 // Siguen siendo más chicos que la profesora.
-const ESCALA_TIPO: Record<TipoPersonaje, number> = { profesora: 1, nino: 1.12, nina: 1.12, vendedor: 1, vendedora: 1, cliente: 1, emprendedor: 1, emprendedora: 1, mama: 1, papa: 1, abuela: 0.97, abuelo: 0.97 };
+const ESCALA_TIPO: Record<TipoPersonaje, number> = { profesora: 1, nino: 1.12, nina: 1.12, vendedor: 1, vendedora: 1, cliente: 1, emprendedor: 1, emprendedora: 1, mama: 1, papa: 1, abuela: 0.97, abuelo: 0.97, influencer: 1 };
 const PARED_X = { pared_izquierda: 620, pared_centro: 1100, pared_derecha: 1580 } as const;
 const PARED_Y = 470;
 
@@ -85,6 +86,7 @@ export const PEINADOS_POR_TIPO: Record<TipoPersonaje, Peinado[]> = {
   papa: ["corto", "rizado"],
   abuela: ["mono", "corto"],
   abuelo: ["corto"],
+  influencer: ["mono", "largo", "colitas", "rizado"],
 };
 const ROPAS = Object.keys(COLORES_ROPA).filter((c) => c !== "blanco") as ColorRopa[];
 
@@ -111,7 +113,7 @@ function accesorioPorDefecto(tipo: TipoPersonaje, h: number): AspectoPersonaje["
   if (tipo === "profesora") return elegir(["ninguno", "gafas"] as const, h);
   if (esMayor(tipo)) return elegir(tipo === "abuelo" ? (["gafas", "bigote", "gafas"] as const) : (["gafas", "gafas", "ninguno"] as const), h);
   if (tipo === "papa" || tipo === "vendedor" || tipo === "emprendedor") return elegir(["ninguno", "bigote", "ninguno", "gafas"] as const, h);
-  if (tipo === "cliente" || tipo === "mama" || tipo === "vendedora" || tipo === "emprendedora") return elegir(["ninguno", "ninguno", "gafas"] as const, h);
+  if (tipo === "cliente" || tipo === "mama" || tipo === "vendedora" || tipo === "emprendedora" || tipo === "influencer") return elegir(["ninguno", "ninguno", "gafas"] as const, h);
   return "ninguno";
 }
 
@@ -405,7 +407,7 @@ export function accionesDeComposicion(cu: ComposicionUbicada): Record<string, De
       // En la mano de alguien de pie: el plano medio de esa persona.
       const duenio = o.obj.en_mano_de ? cu.personajes.find((u) => u.per.id === o.obj.en_mano_de) : undefined;
       const base = duenio && !duenio.sentado ? planoMedio(duenio, r) : r;
-      const destino = verbo === "se_guardan" || verbo === "a_la_basura" ? destinoDeVuelo(cu, o.obj.id, verbo)?.rect : verbo === "suben_corazones" ? { ...r, y: r.y - 300 * (r.ancho / TRIPODE.ancho), alto: r.alto * 0.4 } : null;
+      const destino = verbo === "se_guardan" || verbo === "a_la_basura" ? focoDeDestino(cu, o.obj.id, verbo) : verbo === "suben_corazones" ? { ...r, y: r.y - 300 * (r.ancho / TRIPODE.ancho), alto: r.alto * 0.4 } : null;
       res[`${o.obj.id}.${verbo}`] = { descripcion, foco: verbo === "va_al_hueco" && hueco ? union(base, hueco) : destino ? union(base, destino) : base };
     }
   }
@@ -422,6 +424,17 @@ export function destinoDeVuelo(cu: ComposicionUbicada, id: string, verbo: string
     if (o && r) return { obj: o.obj, rect: r };
   }
   return null;
+}
+
+// Lo que la cámara tiene que ver del destino de un vuelo: si alguien lo
+// tiene en la mano (la billetera de la protagonista), esa persona en plano
+// medio; si no, el objeto. (Antes, la persona de cuerpo entero + todo el
+// mostrador: plano abierto y la protagonista chica, revisión del kit v2.)
+function focoDeDestino(cu: ComposicionUbicada, id: string, verbo: string): Rect | null {
+  const d = destinoDeVuelo(cu, id, verbo);
+  if (!d) return null;
+  const duenio = d.obj.en_mano_de ? cu.personajes.find((u) => u.per.id === d.obj.en_mano_de) : undefined;
+  return duenio && !duenio.sentado ? planoMedio(duenio, rectPersonaje(duenio)) : d.rect;
 }
 
 // Foco de una acción, con su objetivo (ej. "la profesora señala el dibujo").

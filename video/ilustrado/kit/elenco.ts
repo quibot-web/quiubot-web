@@ -26,6 +26,7 @@ export const TIPO_PARA_USUARIO: Record<TipoPersonaje, string> = {
   papa: "Papá",
   abuela: "Persona mayor (mujer)",
   abuelo: "Persona mayor (hombre)",
+  influencer: "Influencer",
   profesora: "Profesora",
   nina: "Niña",
   nino: "Niño",

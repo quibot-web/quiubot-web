@@ -15,7 +15,7 @@ const NOMBRE_ROPA: Record<ColorRopa, string> = { azul: "Azul", rojo: "Rojo", ver
 const NOMBRE_ACCESORIO: Record<Accesorio, string> = { ninguno: "Ninguno", gafas: "Gafas", bigote: "Bigote", delantal: "Delantal (pastelería, cocina)" };
 const CON_BIGOTE: TipoPersonaje[] = ["papa", "vendedor", "emprendedor", "abuelo", "cliente"];
 // Orden en que se ofrecen los tipos (lo más común en un negocio primero).
-const ORDEN_TIPOS: TipoPersonaje[] = ["emprendedora", "emprendedor", "vendedora", "vendedor", "cliente", "mama", "papa", "abuela", "abuelo", "profesora", "nina", "nino"];
+const ORDEN_TIPOS: TipoPersonaje[] = ["emprendedora", "emprendedor", "vendedora", "vendedor", "cliente", "influencer", "mama", "papa", "abuela", "abuelo", "profesora", "nina", "nino"];
 
 // Ajusta lo que deja de valer al cambiar el tipo (peinado, canas, bigote).
 export function ajustarATipo(f: FichaKit, tipo: TipoPersonaje): FichaKit {

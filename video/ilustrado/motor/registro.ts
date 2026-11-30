@@ -7,7 +7,7 @@
 import { CATALOGO, ESCENA_VISIBLE, ISLAS, MICRO, unionRects, type IdEscena } from "./catalogo";
 import type { Rect } from "./geometria";
 import { ComposicionKitSchema, type ComposicionKitEntrada } from "../kit/catalogoKit";
-import { completarAmbiente } from "../kit/ambiente";
+import { completarAmbiente, conCelularDeInfluencer } from "../kit/ambiente";
 import type { Variedad } from "../kit/variedad";
 import { planoLimpio } from "./camara";
 import { caminoDe, centroDePaso, accionesDeComposicion, descripcionVisible, focoDeAccionKit, focoReducidoKit, rectPersonaje, ubicarComposicion, type ComposicionUbicada } from "../kit/composicion";
@@ -43,7 +43,8 @@ export function crearRegistro(composiciones: ComposicionKitEntrada[] = [], semil
     // Si en el lugar alguien pasa de largo, la escena es "nadie se queda":
     // sin relleno de ambiente (gente quieta mirando lo contradiría).
     const conPasantes = !!opciones.caminantes?.[parseada.data.id]?.some((x) => x.endsWith(":pasa"));
-    const c = opciones.ambiente === false || conPasantes ? parseada.data : completarAmbiente(parseada.data, semilla, limpia(parseada.data) ? limpia : () => true);
+    const base = conCelularDeInfluencer(parseada.data);
+    const c = opciones.ambiente === false || conPasantes ? base : completarAmbiente(base, semilla, limpia(base) ? limpia : () => true);
     const cu = ubicarComposicion(c, semilla, opciones.variedad);
     // La misma persona (mismo id) en otra composición se ve igual.
     for (const u of cu.personajes) {
