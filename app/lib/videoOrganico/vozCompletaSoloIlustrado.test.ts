@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // La revisión de "voz incompleta" (pedir la voz otra vez y, si sigue
 // cortada, no entregar) es de visuales-v2: solo para cuentas del reel
 // ilustrado. Para los clientes la voz tiene que comportarse igual que antes:
-// un solo pedido a OpenAI y sin el error nuevo.
+// un solo pedido a OpenAI y sin el error nuevo. Las cuentas del reel
+// ilustrado van por la voz por trozos (vozPorTrozos.ts).
 vi.mock("server-only", () => ({}));
 const generarVoz = vi.fn();
 vi.mock("./generarVoz", () => ({ generarVoz: (...a: unknown[]) => generarVoz(...a) }));
+const generarVozPorTrozos = vi.fn();
+vi.mock("./vozPorTrozos", () => ({ generarVozPorTrozos: (...a: unknown[]) => generarVozPorTrozos(...a) }));
 
 const { generarVozYTiempos } = await import("./generarGuionConVoz");
 
@@ -34,10 +37,12 @@ describe("revisión de voz incompleta solo para el reel ilustrado", () => {
     if (!r.ok) expect(r.error).not.toMatch(/incompleta/);
   });
 
-  it("reel ilustrado: pide la voz otra vez y, si sigue cortada, no la entrega", async () => {
+  it("reel ilustrado: va por la voz por trozos (nunca el error de voz incompleta)", async () => {
+    generarVozPorTrozos.mockResolvedValue({ ...vozCortada, avisos: ["trozo 2 (e2): tiempos estimados"], trozos: 2, reintentos: 2 });
     const r = await generarVozYTiempos(narraciones, { ...params, revisarVozCompleta: true });
-    expect(generarVoz).toHaveBeenCalledTimes(2);
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toMatch(/incompleta/);
+    expect(generarVoz).not.toHaveBeenCalled();
+    expect(generarVozPorTrozos).toHaveBeenCalledTimes(1);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.avisos).toEqual(["trozo 2 (e2): tiempos estimados"]);
   });
 });

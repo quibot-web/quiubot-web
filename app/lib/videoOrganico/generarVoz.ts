@@ -47,7 +47,9 @@ const MENSAJE_SIN_CREDITOS = "Tu cuenta de OpenAI no tiene créditos. Agrega sal
 
 // Privado -- llama a /v1/audio/speech. Devuelve el audio crudo (bytes),
 // nunca una URL todavía (eso lo decide generarVoz() al subirlo).
-async function llamarTTS(openaiKey: string, texto: string, voz: string): Promise<ArrayBuffer> {
+// formato "wav" (voz por trozos, vozPorTrozos.ts): PCM con duración exacta
+// para unir trozos sin corrimientos. Por defecto "mp3", como siempre.
+export async function llamarTTS(openaiKey: string, texto: string, voz: string, formato: "mp3" | "wav" = "mp3"): Promise<ArrayBuffer> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_OPENAI_MS);
   try {
@@ -59,7 +61,7 @@ async function llamarTTS(openaiKey: string, texto: string, voz: string): Promise
         voice: voz,
         input: texto,
         instructions: INSTRUCCIONES_TONO,
-        response_format: "mp3",
+        response_format: formato,
       }),
       signal: controller.signal,
     });
@@ -77,7 +79,7 @@ async function llamarTTS(openaiKey: string, texto: string, voz: string): Promise
 // Privado -- llama a /v1/audio/transcriptions con whisper-1 para los
 // timestamps por palabra del audio que generó TTS (nunca del texto
 // original: whisper transcribe lo que de verdad se escucha).
-async function llamarTranscripcion(openaiKey: string, audio: ArrayBuffer, archivo: { nombre: string; tipo: string } = { nombre: "narracion.mp3", tipo: "audio/mp3" }): Promise<PalabraConTiempo[]> {
+export async function llamarTranscripcion(openaiKey: string, audio: ArrayBuffer, archivo: { nombre: string; tipo: string } = { nombre: "narracion.mp3", tipo: "audio/mp3" }): Promise<PalabraConTiempo[]> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_OPENAI_MS);
   try {
@@ -114,15 +116,17 @@ async function llamarTranscripcion(openaiKey: string, audio: ArrayBuffer, archiv
 // Privado -- sube el audio final a Cloudinary, mismo patrón que
 // app/api/admin/musica/route.ts (resource_type "video", Cloudinary no
 // tiene un tipo "audio" separado).
-async function subirAudioACloudinary(audio: ArrayBuffer, credenciales: CredencialesCloudinary): Promise<string> {
+// formatoEntrada "wav": se sube el WAV y Cloudinary lo guarda como mp3, así
+// voz_url sigue siendo un mp3 como siempre.
+export async function subirAudioACloudinary(audio: ArrayBuffer, credenciales: CredencialesCloudinary, formatoEntrada: "mp3" | "wav" = "mp3"): Promise<string> {
   cloudinary.config({
     cloud_name: credenciales.cloudName,
     api_key: credenciales.apiKey,
     api_secret: credenciales.apiSecret,
   });
   const base64 = Buffer.from(audio).toString("base64");
-  const dataUri = `data:audio/mp3;base64,${base64}`;
-  const resultado = await cloudinary.uploader.upload(dataUri, { resource_type: "video" });
+  const dataUri = `data:audio/${formatoEntrada === "wav" ? "wav" : "mp3"};base64,${base64}`;
+  const resultado = await cloudinary.uploader.upload(dataUri, { resource_type: "video", ...(formatoEntrada === "wav" ? { format: "mp3" } : {}) });
   return resultado.secure_url;
 }
 

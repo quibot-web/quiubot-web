@@ -15,6 +15,9 @@ export const MAX_FRASES_HISTORIA = 7;
 export const MAX_PALABRAS_FRASE = 24;
 // ~30 s de voz a ritmo natural.
 export const MAX_PALABRAS_HISTORIA = 90;
+// Lo que se pide es "unas 90"; se rechaza solo por encima de este tope
+// (antes, 91-95 palabras tumbaban la generación: 9 fallos en staging).
+export const TOPE_PALABRAS_HISTORIA = 105;
 export const MAX_CARACTERES_OPCION = 30;
 
 // ¿El texto parece una historia (para sugerir este formato en "Agregar reel")?
@@ -100,7 +103,7 @@ export function problemasDeLaHistoria(texto: string, r: RespuestaHistoria): stri
   const { frases } = r;
   if (frases.length < MIN_FRASES_HISTORIA || frases.length > MAX_FRASES_HISTORIA) problemas.push(`Tienen que ser entre ${MIN_FRASES_HISTORIA} y ${MAX_FRASES_HISTORIA} frases (llegaron ${frases.length}).`);
   const total = frases.reduce((a, f) => a + contar(f), 0);
-  if (total > MAX_PALABRAS_HISTORIA) problemas.push(`La historia tiene ${total} palabras: acórtala a unas ${MAX_PALABRAS_HISTORIA} (unos 30 segundos) sin quitar ninguna idea del usuario.`);
+  if (total > TOPE_PALABRAS_HISTORIA) problemas.push(`La historia tiene ${total} palabras: acórtala a unas ${MAX_PALABRAS_HISTORIA} (unos 30 segundos) sin quitar ninguna idea del usuario.`);
   frases.forEach((f, i) => {
     if (contar(f) > MAX_PALABRAS_FRASE) problemas.push(`Frase ${i}: "${f}" tiene ${contar(f)} palabras (máximo ${MAX_PALABRAS_FRASE}); pártela en dos.`);
     if (/\d/.test(f)) problemas.push(`Frase ${i}: "${f}" tiene dígitos; escribe los números en letras.`);

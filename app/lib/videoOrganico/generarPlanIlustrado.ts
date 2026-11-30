@@ -4,7 +4,7 @@ import { frasesDelCartel } from "@/app/lib/historiaNarrada";
 // cada reintento con los problemas del anterior. Si no sale válido, el
 // reel sigue con su estilo de siempre (nunca se bloquea la pieza).
 import type { PlanIlustrado } from "@/video/ilustrado/motor/plan";
-import { ajustarPlanConTiempos, escenarioDeNarracion, rellenarRitmoPorTiempo, repararRitmoPorPalabras, validarPlanIlustrado, type OpcionesDeHistoria } from "@/video/ilustrado/motor/validarPlan";
+import { ajustarPlanConTiempos, escenarioDeNarracion, rellenarRitmoPorTiempo, repararRitmoPorPalabras, validarPlanIlustrado, type OpcionesDeHistoria, repararEmocionesSinMotivo } from "@/video/ilustrado/motor/validarPlan";
 import { construirPromptPlanIlustrado } from "@/video/ilustrado/promptPlanIlustrado";
 import { elegirVariedad, type HuellaVisual } from "@/video/ilustrado/kit/variedad";
 
@@ -34,14 +34,16 @@ export async function generarPlanIlustrado(
     }
     // Si la forma es válida, primero se arreglan solos los huecos de
     // ritmo (micro-acciones) y recién después se valida todo.
-    let candidato = crudo;
-    let ajustes: string[] = [];
+    // Emociones sin motivo: se cambian por "quieto" en vez de rechazar el plan.
+    const sinEmocionesFalsas = repararEmocionesSinMotivo(crudo, escenas);
+    let candidato: unknown = sinEmocionesFalsas.plan;
+    let ajustes: string[] = [...sinEmocionesFalsas.ajustes];
     // Problemas de ritmo (huecos entre acciones o al final del reel): se arreglan solos.
     const reglas = { historial: historialVisual, opcionesDeHistoria: opciones.opcionesDeHistoria };
-    if (validarPlanIlustrado(crudo, escenas, reglas).every((p) => /ningún cambio/.test(p))) {
-      const reparado = repararRitmoPorPalabras(crudo as PlanIlustrado, escenas);
+    if (validarPlanIlustrado(candidato, escenas, reglas).every((p) => /ningún cambio/.test(p))) {
+      const reparado = repararRitmoPorPalabras(candidato as PlanIlustrado, escenas);
       candidato = reparado.plan;
-      ajustes = reparado.ajustes;
+      ajustes = [...ajustes, ...reparado.ajustes];
     }
     const problemas = validarPlanIlustrado(candidato, escenas, reglas);
     if (problemas.length === 0) {

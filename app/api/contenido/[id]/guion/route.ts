@@ -113,6 +113,21 @@ async function contextoDeSerie(pieza: { id: string; tema: string | null; continu
   return { ...serie, ideaAnterior: (anterior.data?.tema as string | null) ?? null, ideaSiguiente: (siguiente.data?.tema as string | null) ?? null };
 }
 
+// Falla inesperada al generar (después de los reintentos automáticos):
+// qué pasó y qué hacer, sin términos técnicos.
+function mensajeFallaInesperada(detalle: string): string {
+  if (/AbortError|aborted|timeout|ETIMEDOUT/i.test(detalle)) {
+    return "OpenAI tardó demasiado en responder (ya lo reintentamos varias veces). Espera unos minutos y vuelve a generar.";
+  }
+  if (/\((500|502|503|504)\)|fetch failed|ECONNRESET/.test(detalle)) {
+    return "OpenAI está fallando en este momento (ya lo reintentamos). Vuelve a generar en unos minutos.";
+  }
+  if (/cloudinary/i.test(detalle)) {
+    return "No pudimos guardar la voz en tu Cloudinary. Revisa tu conexión de Cloudinary en Integraciones y vuelve a generar.";
+  }
+  return "Algo falló al generar tu reel (ya lo reintentamos solos). Vuelve a intentar en unos minutos; si se repite, escríbenos por soporte.";
+}
+
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const cuerpoGuion = (await req.json().catch(() => null)) as { unSoloReel?: unknown } | null;
@@ -461,7 +476,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         const r = respuestaErrorOpenAI(errorOpenAI);
         return NextResponse.json(r.cuerpo, { status: r.status });
       }
-      return NextResponse.json({ error: "No se pudo generar el guion en este momento. Intenta de nuevo." }, { status: 503 });
+      return NextResponse.json({ error: mensajeFallaInesperada(detalle) }, { status: 503 });
     }
   }
 

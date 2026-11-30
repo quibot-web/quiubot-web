@@ -5,7 +5,7 @@ import "server-only";
 // guion, la IA ilustra la historia (plan ilustrado) y el código pone el
 // cartel de opciones si termina en "A o B". Sin plan ilustrado válido no
 // hay reel: este formato es solo para cuentas de REELS_ILUSTRADOS_EMAILS.
-import { construirPromptHistoria, frasesDeLasOpciones, frasesDelCartel, iconoDeFrase, guionDesdeHistoria, leerRespuestaHistoria, problemasDeLaHistoria } from "@/app/lib/historiaNarrada";
+import { MAX_PALABRAS_HISTORIA, TOPE_PALABRAS_HISTORIA, construirPromptHistoria, frasesDeLasOpciones, frasesDelCartel, iconoDeFrase, guionDesdeHistoria, leerRespuestaHistoria, problemasDeLaHistoria } from "@/app/lib/historiaNarrada";
 import { GuionSchema, type Guion } from "@/video/guion.schema";
 import { seccionNegocio } from "@/video/promptGuionOrganico";
 import { limpiarHashtags } from "@/video/arreglosAutomaticosGuion";
@@ -16,12 +16,33 @@ import { erroresDatosDelGuion } from "./datosReales";
 import { ajustarConVozReal, generarPlanIlustrado } from "./generarPlanIlustrado";
 import { llamarOpenAI, regenerarVozParaGuion, type ParametrosGenerarGuionConVoz, type ResultadoGenerarGuionConVoz } from "./generarGuionConVoz";
 
+// Mensajes para el usuario (29 nov 2026): qué pasó y qué hacer, en simple.
+// Se muestran solo después de que el sistema ya reintentó solo.
+export const MENSAJE_ILUSTRACION_FALLIDA =
+  "No logramos ilustrar tu historia esta vez (ya lo intentamos 3 veces). Vuelve a generar en un momento; si se repite, cuenta qué pasa con acciones concretas: quién, dónde y qué hace.";
+
+// Más de esto no cabe ni acortando: se avisa antes de gastar IA.
+export const PALABRAS_MAXIMAS_TEXTO_USUARIO = 140;
+
+export function mensajeAdaptacionFallida(texto: string, errores: string[]): string {
+  const palabras = texto.split(/\s+/).filter(Boolean).length;
+  if (palabras > TOPE_PALABRAS_HISTORIA || errores.some((e) => /palabras: acórtala/.test(e))) {
+    return `Tu historia es larga para un reel de 30 segundos: tiene ${palabras} palabras y caben unas ${MAX_PALABRAS_HISTORIA}. Quita una o dos frases y vuelve a generar.`;
+  }
+  return "No logramos adaptar tu historia para la voz (ya lo intentamos 3 veces). Vuelve a generar; si se repite, escribe frases más cortas, una idea por frase.";
+}
+
 export async function generarHistoriaNarrada(params: ParametrosGenerarGuionConVoz): Promise<ResultadoGenerarGuionConVoz> {
   const texto = params.entrada.tema?.trim() ?? "";
   if (!texto) return { ok: false, status: 400, error: 'Escribe tu historia en "Tu idea para el video": este formato la narra frase por frase.' };
+  if (texto.split(/\s+/).filter(Boolean).length > PALABRAS_MAXIMAS_TEXTO_USUARIO) {
+    return { ok: false, status: 422, error: mensajeAdaptacionFallida(texto, []) };
+  }
   const llamar = (prompt: string) => llamarOpenAI(params.apiKeyUsuario, prompt);
   const negocio = seccionNegocio(params.entrada.infoAdicionalMarca, params.entrada.productos);
-  const maxReintentos = params.maxReintentos ?? 2;
+  // Al menos 3 intentos para adaptar la historia (la IA a veces se pasa de
+  // largo o cambia una frase; al reintentar con el error casi siempre sale).
+  const maxReintentos = Math.max(params.maxReintentos ?? 2, 2);
 
   // 1. La IA adapta el texto a voz; el código revisa que lo siguió.
   async function intentar(erroresPrevios?: string[]): Promise<{ ok: true; guion: Guion; preguntaEn: number | null; opciones: { a: string; b: string } | null } | { ok: false; errores: string[] }> {
@@ -47,7 +68,7 @@ export async function generarHistoriaNarrada(params: ParametrosGenerarGuionConVo
   let r = await intentar(params.erroresPrevios);
   let intentosGuion = 1;
   for (; !r.ok && intentosGuion <= maxReintentos; intentosGuion++) r = await intentar(r.errores);
-  if (!r.ok) return { ok: false, status: 502, error: "No se pudo adaptar tu historia a voz después de varios intentos.", resumenErrores: r.errores };
+  if (!r.ok) return { ok: false, status: 502, error: mensajeAdaptacionFallida(texto, r.errores), resumenErrores: r.errores };
   const { guion, preguntaEn, opciones } = r;
 
   // 2. Lo que se ve: la IA ilustra la historia (sin la pregunta final, que
@@ -55,7 +76,7 @@ export async function generarHistoriaNarrada(params: ParametrosGenerarGuionConVo
   const narraciones = guion.escenas.map((e) => ({ id: e.id, narracion: e.narracion ?? "" }));
   const historia = preguntaEn === null ? narraciones : narraciones.slice(0, preguntaEn);
   const p = await generarPlanIlustrado(historia, params.llamarIAPlan ?? llamar, 3, { conKit: true, historial: params.historialVisual ?? [], opcionesDeHistoria: frasesDeLasOpciones(historia) });
-  if (!p.ok) return { ok: false, status: 502, error: "No se pudo ilustrar tu historia después de varios intentos.", resumenErrores: p.errores };
+  if (!p.ok) return { ok: false, status: 502, error: MENSAJE_ILUSTRACION_FALLIDA, resumenErrores: p.errores };
   // El escenario sale de TODA la historia (también de la pregunta final).
   const escenario = escenarioDeNarracion(narraciones);
   const conEscenario: PlanIlustrado = { ...p.plan, ...(escenario ? { escenario } : {}) };

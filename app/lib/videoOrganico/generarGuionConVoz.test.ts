@@ -13,6 +13,10 @@ import type { TemaGuion } from "@/video/tema";
 
 const generarVozMock = vi.fn();
 vi.mock("./generarVoz", () => ({ generarVoz: (...args: unknown[]) => generarVozMock(...args) }));
+// Las cuentas del reel ilustrado usan la voz por trozos (vozPorTrozos.test.ts
+// prueba los trozos); aquí se arma con la misma voz simulada, completa.
+const generarVozPorTrozosMock = vi.fn();
+vi.mock("./vozPorTrozos", () => ({ generarVozPorTrozos: (...args: unknown[]) => generarVozPorTrozosMock(...args) }));
 
 // construirCamposDeTiempo real por default (es una función pura, ya
 // probada aparte en compactarPausas.test.ts/pruebaDeEstres.test.ts) --
@@ -134,6 +138,9 @@ function parametrosBase() {
 describe("generarGuionConVoz", () => {
   beforeEach(() => {
     generarVozMock.mockReset();
+    // Por defecto la voz por trozos devuelve lo mismo que la voz simulada.
+    generarVozPorTrozosMock.mockReset();
+    generarVozPorTrozosMock.mockImplementation(async (narr: { narracion: string }[]) => ({ ...(await generarVozMock(narr.map((n) => n.narracion).join(" "))), avisos: [], trozos: 1, reintentos: 0 }));
     vi.unstubAllGlobals();
   });
 
@@ -160,33 +167,18 @@ describe("generarGuionConVoz", () => {
     expect(generarVozMock).toHaveBeenCalledWith(textoCompleto, { openaiKey: "sk-test", voz: "cedar", cloudinary: { cloudName: "demo", apiKey: "k", apiSecret: "s" } });
   });
 
-  // La revisión de voz incompleta es solo del reel ilustrado (para los
-  // clientes, ver vozCompletaSoloIlustrado.test.ts).
-  it("reel ilustrado, voz incompleta (la TTS llegó cortada, caso real de la torta): se detecta antes del render y se pide una vez más; si la segunda sale bien, sigue", async () => {
-    const textoCompleto = GUION_CON_AUDIO_VALIDO.escenas.map((e) => e.narracion).join(" ");
+  // Reel ilustrado: la voz va por trozos y NUNCA tumba el reel por una
+  // frase que Whisper no oyó (antes: "voz incompleta dos veces").
+  it("reel ilustrado: la voz se pide por trozos y una frase sin alinear queda con tiempos estimados (con aviso), sin error", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(respuestaOpenAI(GUION_CON_AUDIO_VALIDO)));
-    const completa = palabrasParaTexto(textoCompleto);
-    const cortada = completa.slice(0, Math.floor(completa.length * 0.6));
-    generarVozMock.mockResolvedValueOnce({ audioUrl: "https://cloudinary.test/cortada.mp3", palabras: cortada, silencios: [] });
-    generarVozMock.mockResolvedValueOnce({ audioUrl: "https://cloudinary.test/voz.mp3", palabras: completa, silencios: [] });
-    const resultado = await generarGuionConVoz({ ...parametrosBase(), conPlanIlustrado: true, llamarIAPlan: async () => "{}" });
-    expect(generarVozMock).toHaveBeenCalledTimes(2);
-    expect(resultado.ok).toBe(true);
-    if (resultado.ok) expect(resultado.guion.vozUrl).toBe("https://cloudinary.test/voz.mp3");
-  });
-
-  it("reel ilustrado, voz incompleta dos veces: error claro antes del render (nunca un reel sin su última frase)", async () => {
     const textoCompleto = GUION_CON_AUDIO_VALIDO.escenas.map((e) => e.narracion).join(" ");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(respuestaOpenAI(GUION_CON_AUDIO_VALIDO)));
     const cortada = palabrasParaTexto(textoCompleto).slice(0, 10);
-    generarVozMock.mockResolvedValue({ audioUrl: "https://cloudinary.test/cortada.mp3", palabras: cortada, silencios: [] });
+    generarVozPorTrozosMock.mockResolvedValue({ audioUrl: "https://cloudinary.test/trozos.mp3", palabras: cortada, silencios: [], avisos: ["trozo 3 (e3): tiempos estimados"], trozos: 3, reintentos: 2 });
     const resultado = await generarGuionConVoz({ ...parametrosBase(), conPlanIlustrado: true, llamarIAPlan: async () => "{}" });
-    expect(generarVozMock).toHaveBeenCalledTimes(2);
-    expect(resultado.ok).toBe(false);
-    if (!resultado.ok) {
-      expect(resultado.status).toBe(502);
-      expect(resultado.error).toMatch(/incompleta/);
-    }
+    expect(generarVozPorTrozosMock).toHaveBeenCalledTimes(1);
+    expect(generarVozMock).not.toHaveBeenCalled();
+    expect(resultado.ok).toBe(true);
+    if (resultado.ok) expect(resultado.guion.vozUrl).toBe("https://cloudinary.test/trozos.mp3");
   });
 
   it("guion con numeración doble ('1/3 ' antepuesta por la IA): se limpia sola antes de validar, sin gastar reintento -- la IA sí llamó una sola vez", async () => {
@@ -295,7 +287,7 @@ describe("generarGuionConVoz", () => {
 
     expect(resultado.ok).toBe(false);
     if (!resultado.ok) {
-      expect(resultado.error).toContain("mordido");
+      expect(resultado.error).toContain("palabra cortada");
     }
   });
 

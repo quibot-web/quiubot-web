@@ -38,7 +38,12 @@ export const PlanIlustradoSchema = z
             escena_id: z.string().min(1),
             // Hasta 4 de la IA + las micro-acciones que inserta el arreglo de ritmo.
             acciones: z.array(AccionSchema).min(1).max(8),
-            metafora: z.string().max(120).optional(),
+            // Es solo una nota de la IA: si se pasa de 120 se recorta, nunca
+            // invalida el plan (2 fallos en staging por esto).
+            metafora: z
+              .string()
+              .transform((t) => (t.length > 120 ? `${t.slice(0, 117).replace(/\s+\S*$/, "")}…` : t))
+              .optional(),
           })
           .strict()
       )
@@ -81,7 +86,34 @@ export const MIN_PALABRAS_IRSE_Y_VOLVER = 4;
 export const MIN_PALABRAS_ENTRE_PASOS = 5;
 export const HABLA_DE_ROPA = /\b(ropa|prendas?|boutique|vestidos?|camisas?|blusas?|jeans|moda)\b/i;
 // Lo que justifica celebrar o aplaudir en la frase.
-export const JUSTIFICA_CELEBRAR = /(logr|gan[oóaé]|vend[ií]|vendes|vende\b|compr[aó]|éxito|exito|felic|celebr|aplau|lo hiciste|funcion[oó]|resultado|meta\b|r[eé]cord|genial|incre[ií]ble|por fin|¡)/i;
+// "meta" solo como objetivo ("tu meta"): "Meta" la empresa no justifica celebrar.
+export const JUSTIFICA_CELEBRAR = /(logr|gan[oóaé]|vend[ií]|vendes|vende\b|compr[aó]|éxito|exito|felic|celebr|aplau|lo hiciste|funcion[oó]|resultado|(?:tu|la|su|mi) meta\b|r[eé]cord|genial|incre[ií]ble|por fin|¡)/i;
+
+// Arreglo automático (29 nov 2026): un "celebra"/"aplaude" sin motivo en la
+// frase pasa a "quieto" en vez de tumbar el plan (fallaba 3 veces seguidas
+// con textos tipo lista, sin logros).
+export function repararEmocionesSinMotivo<P>(plan: P, escenas: { id: string; narracion: string }[]): { plan: P; ajustes: string[] } {
+  const frases = (plan as { frases?: unknown }).frases;
+  if (!Array.isArray(frases)) return { plan, ajustes: [] };
+  const narracionDe = Object.fromEntries(escenas.map((e) => [e.id, e.narracion]));
+  const ajustes: string[] = [];
+  const nuevas = frases.map((f: { escena_id?: string; acciones?: { accion?: string; objetivo?: string }[] }) => {
+    if (!f || !Array.isArray(f.acciones)) return f;
+    return {
+      ...f,
+      acciones: f.acciones.map((a) => {
+        const [quien, verbo] = String(a?.accion ?? "").split(".");
+        if ((verbo === "celebra" || verbo === "aplaude") && !JUSTIFICA_CELEBRAR.test(narracionDe[f.escena_id ?? ""] ?? "")) {
+          ajustes.push(`${f.escena_id}: ${a.accion} -> ${quien}.quieto (la frase no justifica celebrar)`);
+          const { objetivo: _objetivo, ...resto } = a;
+          return { ...resto, accion: `${quien}.quieto` };
+        }
+        return a;
+      }),
+    };
+  });
+  return { plan: { ...(plan as object), frases: nuevas } as P, ajustes };
+}
 
 export const contarPalabras = (narracion: string) => narracion.trim().split(/\s+/).filter(Boolean).length;
 const islaEn = (registro: Registro) => (escena: string) => registro.escena(escena)?.isla ?? escena;

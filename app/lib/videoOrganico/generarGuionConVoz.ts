@@ -14,6 +14,7 @@ import { ajustarDuracionesProporcional, limpiarHashtags, limpiarNumeracionItemsL
 import { validarEdicionDesdeAudio, validarEstructuraConsejosNumeradosAudio } from "@/video/visuales/validarEdicionDesdeAudio";
 import { generarVoz, type CredencialesCloudinary } from "./generarVoz";
 import { alinearPalabras, vozIncompleta } from "./alinearPalabras";
+import { generarVozPorTrozos } from "./vozPorTrozos";
 import { construirCamposDeTiempo } from "./compactarPausas";
 import { UMBRAL_SILENCIO_VOZ_DB } from "./detectarSilenciosReales";
 import { verificarPalabrasCompletas } from "./verificarPalabrasCompletas";
@@ -31,9 +32,34 @@ import { calcularHashNarracion } from "./hashNarracion";
 // usuario/marca, piezas del álbum, persistencia en la base, forma de
 // la respuesta HTTP) se queda en cada route.ts -- acá solo vive la
 // generación+validación+voz.
-const TIMEOUT_OPENAI_MS = 60_000;
+const TIMEOUT_OPENAI_MS = 90_000;
+
+// Una llamada que se puede reintentar: tiempo agotado, 5xx, límite de
+// velocidad (429 que NO es falta de créditos) o red caída. Sin créditos o
+// llave inválida no se reintenta (no se arregla solo).
+export function esErrorReintentable(err: unknown): boolean {
+  const t = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  if (/insufficient_quota|credit_balance_exhausted|invalid_api_key|Incorrect API key|\(401\)/.test(t)) return false;
+  return /AbortError|aborted|timeout|ECONNRESET|ETIMEDOUT|fetch failed|\((429|500|502|503|504)\)|JSON truncado/.test(t);
+}
+
+export const INTENTOS_OPENAI = 3;
 
 export async function llamarOpenAI(apiKey: string, prompt: string): Promise<string> {
+  let ultimo: unknown;
+  for (let k = 1; k <= INTENTOS_OPENAI; k++) {
+    try {
+      return await llamarOpenAIUnaVez(apiKey, prompt);
+    } catch (err) {
+      ultimo = err;
+      if (!esErrorReintentable(err) || k === INTENTOS_OPENAI) throw err;
+      await new Promise((r) => setTimeout(r, 1500 * k));
+    }
+  }
+  throw ultimo;
+}
+
+async function llamarOpenAIUnaVez(apiKey: string, prompt: string): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_OPENAI_MS);
   try {
@@ -43,7 +69,9 @@ export async function llamarOpenAI(apiKey: string, prompt: string): Promise<stri
       body: JSON.stringify({
         model: "gpt-5.6-sol",
         messages: [{ role: "system", content: prompt }],
-        max_completion_tokens: 6000,
+        // 12000 (antes 6000): con historias largas el razonamiento se comía
+        // el tope y la respuesta llegaba cortada ("no fue un JSON válido").
+        max_completion_tokens: 12000,
         response_format: { type: "json_object" },
       }),
       signal: controller.signal,
@@ -54,6 +82,7 @@ export async function llamarOpenAI(apiKey: string, prompt: string): Promise<stri
     }
     const data = await res.json();
     const contenido = data?.choices?.[0]?.message?.content;
+    if (data?.choices?.[0]?.finish_reason === "length") throw new Error("OpenAI devolvió un JSON truncado (se acabó el tope de tokens).");
     if (typeof contenido !== "string") throw new Error("OpenAI no devolvió contenido de texto.");
     return contenido;
   } finally {
@@ -156,6 +185,9 @@ export type ResultadoVozYTiempos =
       campos: Pick<Guion, "tiemposRender" | "palabrasPorEscena" | "segmentosAudio" | "vozUrl">;
       puntajeAlineacion: number;
       crudo: { palabrasPorEscenaCrudo: unknown; silencios: unknown; silenciosUmbral_db?: number };
+      // Voz por trozos: lo que se resolvió solo (frases con tiempos
+      // estimados, pausas sin compactar). Nunca bloquea.
+      avisos?: string[];
     }
   | { ok: false; status: number; error: string; resumenErrores?: string[] };
 
@@ -165,6 +197,9 @@ export type ResultadoVozYTiempos =
 // regenerarVozParaGuion() y el arnés admin del reel ilustrado (fase 1),
 // que trae su propia narración fija.
 export async function generarVozYTiempos(narraciones: { id: string; narracion: string }[], params: ParametrosRegenerarVoz): Promise<ResultadoVozYTiempos> {
+  // Cuentas del reel ilustrado / Historia narrada: voz por trozos, que no
+  // tumba el reel por una frase que Whisper no oyó (ver vozPorTrozos.ts).
+  if (params.revisarVozCompleta) return vozYTiemposPorTrozos(narraciones, params);
   const textoCompleto = narraciones.map((e) => e.narracion).join(" ");
   // La voz puede llegar incompleta (TTS cortada): se revisa con la
   // alineación ANTES de seguir y se pide una vez más; si vuelve a fallar,
@@ -173,7 +208,7 @@ export async function generarVozYTiempos(narraciones: { id: string; narracion: s
   if (params.revisarVozCompleta && vozIncompleta(intento.alineacion).length > 0) intento = await generarYAlinear(textoCompleto, narraciones, params);
   const faltas = params.revisarVozCompleta ? vozIncompleta(intento.alineacion) : [];
   if (faltas.length > 0) {
-    return { ok: false, status: 502, error: "La voz generada llegó incompleta dos veces (le faltan palabras del guion).", resumenErrores: faltas };
+    return { ok: false, status: 502, error: "La voz salió incompleta dos veces. Vuelve a generar el reel: casi siempre sale bien al siguiente intento.", resumenErrores: faltas };
   }
   const { audioUrl, silencios } = intento.voz;
   const { palabrasPorEscena: palabrasPorEscenaCrudo, puntaje } = intento.alineacion;
@@ -184,7 +219,7 @@ export async function generarVozYTiempos(narraciones: { id: string; narracion: s
     return {
       ok: false,
       status: 502,
-      error: "La compactación de pausas se comió parte de una palabra real -- no se entrega un reel con audio mordido.",
+      error: "La voz quedó con una palabra cortada. Vuelve a generar el reel.",
       resumenErrores: hallazgosPalabrasPerdidas.map((h) => h.mensaje),
     };
   }
@@ -194,6 +229,30 @@ export async function generarVozYTiempos(narraciones: { id: string; narracion: s
     campos: { tiemposRender, palabrasPorEscena, segmentosAudio, vozUrl: audioUrl },
     puntajeAlineacion: puntaje,
     crudo: { palabrasPorEscenaCrudo, silencios, silenciosUmbral_db: UMBRAL_SILENCIO_VOZ_DB },
+  };
+}
+
+async function vozYTiemposPorTrozos(narraciones: { id: string; narracion: string }[], params: ParametrosRegenerarVoz): Promise<ResultadoVozYTiempos> {
+  const voz = await generarVozPorTrozos(narraciones, { openaiKey: params.openaiKey, voz: params.voz, cloudinary: params.cloudinary });
+  const alineacion = alinearPalabras(narraciones, voz.palabras);
+  const avisos = [...voz.avisos];
+  const { palabrasPorEscena: palabrasPorEscenaCrudo, puntaje } = alineacion;
+  let campos = construirCamposDeTiempo(palabrasPorEscenaCrudo, voz.silencios);
+  let silenciosUsados = voz.silencios;
+  // Si compactar pausas mordiera una palabra, mejor sin compactar: el reel
+  // queda con sus pausas naturales en vez de fallar.
+  if (verificarPalabrasCompletas(campos.palabrasFlat, campos.tramosPorEscena, voz.silencios).length > 0) {
+    campos = construirCamposDeTiempo(palabrasPorEscenaCrudo, []);
+    silenciosUsados = [];
+    avisos.push("pausas sin compactar (compactarlas mordía una palabra)");
+  }
+  const { tiemposRender, palabrasPorEscena, segmentosAudio } = campos;
+  return {
+    ok: true,
+    campos: { tiemposRender, palabrasPorEscena, segmentosAudio, vozUrl: voz.audioUrl },
+    puntajeAlineacion: puntaje,
+    crudo: { palabrasPorEscenaCrudo, silencios: silenciosUsados, silenciosUmbral_db: UMBRAL_SILENCIO_VOZ_DB },
+    avisos,
   };
 }
 
@@ -326,7 +385,7 @@ export async function generarGuionConVoz(params: ParametrosGenerarGuionConVoz): 
     return { ok: false, status: 422, error: "Tu idea no cabe en un reel de ~30 segundos.", propuestaSerie };
   }
   if (!resultado.ok) {
-    return { ok: false, status: 502, error: "No se pudo generar un guion válido (narración/visual) después de varios intentos.", resumenErrores: resultado.errores };
+    return { ok: false, status: 502, error: "No logramos escribir un guion que cumpla todas las reglas esta vez. Vuelve a generar; si se repite, simplifica tu idea.", resumenErrores: resultado.errores };
   }
 
   // Plan ilustrado (fase 2): sobre la narración ya validada y ANTES de

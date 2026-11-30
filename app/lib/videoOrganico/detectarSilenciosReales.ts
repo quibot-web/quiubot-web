@@ -50,9 +50,9 @@ export function unirSilencios(partes: SilencioReal[], duracionMinima_s: number, 
   return unidas.filter((s) => s.fin_s - s.inicio_s >= duracionMinima_s);
 }
 
-export async function detectarSilenciosReales(audio: ArrayBuffer, opciones: { umbralRuidoDb?: number; duracionMinima_s?: number } = {}): Promise<SilencioReal[]> {
-  const { umbralRuidoDb = UMBRAL_RUIDO_DB, duracionMinima_s = DURACION_MINIMA_S } = opciones;
-  const rutaTemporal = join(tmpdir(), `quiubot-voz-${randomUUID()}.mp3`);
+export async function detectarSilenciosReales(audio: ArrayBuffer, opciones: { umbralRuidoDb?: number; duracionMinima_s?: number; extension?: "mp3" | "wav" } = {}): Promise<SilencioReal[]> {
+  const { umbralRuidoDb = UMBRAL_RUIDO_DB, duracionMinima_s = DURACION_MINIMA_S, extension = "mp3" } = opciones;
+  const rutaTemporal = join(tmpdir(), `quiubot-voz-${randomUUID()}.${extension}`);
   await writeFile(rutaTemporal, Buffer.from(audio));
   try {
     const resultado = await getSilentParts({
@@ -64,4 +64,36 @@ export async function detectarSilenciosReales(audio: ArrayBuffer, opciones: { um
   } finally {
     await unlink(rutaTemporal).catch(() => {});
   }
+}
+
+// Silencios medidos directo sobre PCM de 16 bits (voz por trozos, 29 nov
+// 2026): el compositor de Remotion no abre WAV ("Invalid argument") y la
+// voz por trozos ya tiene el PCM en memoria. Mismo criterio que arriba:
+// pico de muestra por ventana de 5 ms bajo -50 dB = silencio; tramos de
+// 20 ms o más; después unirSilencios (huecos <= 60 ms, mínimo 0,2 s).
+export function detectarSilenciosPcm(
+  pcm: { sampleRate: number; canales: number; bitsPorMuestra: number; datos: Uint8Array },
+  opciones: { umbralRuidoDb?: number; duracionMinima_s?: number } = {}
+): SilencioReal[] {
+  const { umbralRuidoDb = UMBRAL_RUIDO_DB, duracionMinima_s = DURACION_MINIMA_S } = opciones;
+  if (pcm.bitsPorMuestra !== 16) throw new Error("detectarSilenciosPcm espera PCM de 16 bits.");
+  const muestras = new Int16Array(pcm.datos.buffer, pcm.datos.byteOffset, Math.floor(pcm.datos.byteLength / 2));
+  const porVentana = Math.max(1, Math.round(pcm.sampleRate * 0.005)) * pcm.canales;
+  const umbral = 32768 * Math.pow(10, umbralRuidoDb / 20);
+  const partes: SilencioReal[] = [];
+  let inicio: number | null = null;
+  const segundos = (i: number) => i / pcm.canales / pcm.sampleRate;
+  for (let i = 0; i < muestras.length; i += porVentana) {
+    let pico = 0;
+    const fin = Math.min(muestras.length, i + porVentana);
+    for (let k = i; k < fin; k++) pico = Math.max(pico, Math.abs(muestras[k]));
+    if (pico < umbral) {
+      if (inicio === null) inicio = i;
+    } else if (inicio !== null) {
+      if (segundos(i) - segundos(inicio) >= 0.02) partes.push({ inicio_s: segundos(inicio), fin_s: segundos(i) });
+      inicio = null;
+    }
+  }
+  if (inicio !== null && segundos(muestras.length) - segundos(inicio) >= 0.02) partes.push({ inicio_s: segundos(inicio), fin_s: segundos(muestras.length) });
+  return unirSilencios(partes, duracionMinima_s);
 }

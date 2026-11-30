@@ -106,3 +106,53 @@ export function tokensNormalizados(texto: string, primeraEsInicio = true): Token
   }
   return tokens;
 }
+
+// ---- Dígitos -> palabras (para alinear lo que Whisper escribe en dígitos
+// con la narración, que siempre va en letras). ----
+const BASICOS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciseis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidos", "veintitres", "veinticuatro", "veinticinco", "veintiseis", "veintisiete", "veintiocho", "veintinueve"];
+const DECENAS_TXT = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
+const CENTENAS_TXT = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos"];
+
+function menorDeMil(n: number, apocopar: boolean): string[] {
+  if (n === 0) return [];
+  if (n === 100) return ["cien"];
+  const c = Math.floor(n / 100), r = n % 100;
+  const out: string[] = c ? [CENTENAS_TXT[c]] : [];
+  if (r === 0) return out;
+  if (r < 30) out.push(apocopar && r === 1 ? "un" : apocopar && r === 21 ? "veintiun" : BASICOS[r]);
+  else {
+    out.push(DECENAS_TXT[Math.floor(r / 10)]);
+    const u = r % 10;
+    if (u) out.push("y", apocopar && u === 1 ? "un" : BASICOS[u]);
+  }
+  return out;
+}
+
+// 1500000 -> ["un", "millon", "quinientos", "mil"]. Sin tildes: se compara
+// ya normalizado. Hasta cientos de miles de millones.
+export function numeroEnPalabras(n: number): string[] {
+  if (!Number.isFinite(n) || n < 0) return [];
+  n = Math.floor(n);
+  if (n === 0) return ["cero"];
+  const millones = Math.floor(n / 1_000_000), miles = Math.floor((n % 1_000_000) / 1000), resto = n % 1000;
+  const out: string[] = [];
+  if (millones) out.push(...(millones === 1 ? ["un", "millon"] : [...menorDeMil(millones, true), "millones"]));
+  if (miles) out.push(...(miles === 1 ? ["mil"] : [...menorDeMil(miles, true), "mil"]));
+  out.push(...menorDeMil(resto, false));
+  return out;
+}
+
+// Un token de Whisper con dígitos ("$1.500.000,", "20%", "2,5", "2x1") en
+// las palabras que dice la voz. null si no es un número.
+export function palabrasDeTokenNumerico(token: string): string[] | null {
+  const t = token.replace(/^[¿¡"'“”‘’(«]+/, "").replace(/[.,;:!?"'“”‘’)»]+$/, "");
+  const x = t.match(/^(\d+)[x×](\d+)$/i);
+  if (x) return [...numeroEnPalabras(Number(x[1])), "por", ...numeroEnPalabras(Number(x[2]))];
+  const m = t.match(/^(\$)?(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?(%)?$/);
+  if (!m) return null;
+  const out = numeroEnPalabras(Number(m[2].replace(/[.,]/g, "")));
+  if (m[3]) out.push("coma", ...numeroEnPalabras(Number(m[3])));
+  if (m[4]) out.push("por", "ciento");
+  if (m[1]) out.push("pesos");
+  return out;
+}

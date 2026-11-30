@@ -1,4 +1,5 @@
 import type { PalabraConTiempo } from "./generarVoz";
+import { normalizarPalabra as normalizarComparacion, palabrasDeTokenNumerico } from "./numerosEspanol";
 
 // Fase B v2.0 (docs/diseno/plan_contenido_organico_fase_b_v2.md,
 // punto 3). Whisper no garantiza alinear EXACTO con el texto que se
@@ -28,12 +29,43 @@ export type ResultadoAlineacion = { tiemposRender: TiempoRenderEscena[]; palabra
 // palabra, espacios colapsados. Los números en letras son
 // responsabilidad del prompt (la IA nunca escribe dígitos en
 // narracion); esta función no los convierte, solo normaliza forma.
+// Comparación tolerante (29 nov 2026): sin tildes ni signos dentro de la
+// palabra ("Wi-Fi" = "wifi", "tú" = "tu"), igual en los dos lados.
 function normalizarPalabra(palabra: string): string {
-  return palabra
-    .toLowerCase()
-    .trim()
-    .replace(/^[¿¡"'“”‘’(«]+/, "")
-    .replace(/[.,!?¿¡"'“”‘’)»:;]+$/, "");
+  return normalizarComparacion(palabra);
+}
+
+// Whisper a veces escribe en dígitos lo que la voz dijo en letras
+// ("300.000", "20%", "$1.500.000", "2x1"): se reparte el tiempo de ese token
+// entre las palabras que la voz realmente dijo.
+export function expandirNumerosDeWhisper(palabras: PalabraConTiempo[]): PalabraConTiempo[] {
+  const out: PalabraConTiempo[] = [];
+  for (const p of palabras) {
+    const dichas = /\d/.test(p.texto) ? palabrasDeTokenNumerico(p.texto) : null;
+    if (!dichas || dichas.length === 0) {
+      out.push(p);
+      continue;
+    }
+    const paso = (p.fin_s - p.inicio_s) / dichas.length;
+    dichas.forEach((texto, k) => out.push({ texto, inicio_s: p.inicio_s + paso * k, fin_s: p.inicio_s + paso * (k + 1) }));
+  }
+  return out;
+}
+
+function distancia(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+// Iguales, o casi iguales si son palabras de 4+ letras ("Kiubot" ~
+// "Quiubot"). Los números nunca son "parecidos": o coinciden o no.
+function coinciden(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (/\d/.test(a) || /\d/.test(b) || Math.min(a.length, b.length) < 4) return false;
+  return distancia(a, b) <= Math.floor(Math.min(a.length, b.length) / 3);
 }
 
 function partirEnPalabras(texto: string): string[] {
@@ -69,7 +101,7 @@ function alinearPorSimilitud(esperadas: string[], reales: string[]): Map<number,
 
   for (let i = 1; i <= n; i++) {
     for (let j = 1; j <= m; j++) {
-      dp[i][j] = esperadas[i - 1] === reales[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+      dp[i][j] = coinciden(esperadas[i - 1], reales[j - 1]) ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
     }
   }
 
@@ -77,7 +109,7 @@ function alinearPorSimilitud(esperadas: string[], reales: string[]): Map<number,
   let i = n;
   let j = m;
   while (i > 0 && j > 0) {
-    if (esperadas[i - 1] === reales[j - 1]) {
+    if (coinciden(esperadas[i - 1], reales[j - 1]) && dp[i][j] === dp[i - 1][j - 1] + 1) {
       pares.set(i - 1, j - 1);
       i--;
       j--;
@@ -90,7 +122,8 @@ function alinearPorSimilitud(esperadas: string[], reales: string[]): Map<number,
   return pares;
 }
 
-export function alinearPalabras(escenas: EscenaConNarracion[], palabrasReales: PalabraConTiempo[]): ResultadoAlineacion {
+export function alinearPalabras(escenas: EscenaConNarracion[], palabrasRealesCrudas: PalabraConTiempo[]): ResultadoAlineacion {
+  const palabrasReales = expandirNumerosDeWhisper(palabrasRealesCrudas);
   const porEscena = escenas.map((e) => partirEnPalabras(e.narracion));
   const esperadas = porEscena.flat();
   const originales = escenas.map((e) => partirEnPalabrasOriginal(e.narracion)).flat();
@@ -108,7 +141,10 @@ export function alinearPalabras(escenas: EscenaConNarracion[], palabrasReales: P
   // Caso normal: el conteo coincide exacto -- asignación 1:1 por
   // posición, sin correr el LCS (más barato y, al coincidir el
   // conteo, igual de correcto).
-  const coincideConteo = esperadas.length === palabrasReales.length;
+  // Mismo conteo Y casi todas las palabras iguales en orden: par 1 a 1.
+  // (Antes bastaba el conteo: dos diferencias que se compensaban corrían
+  // todos los tiempos.)
+  const coincideConteo = esperadas.length === palabrasReales.length && esperadas.filter((e, i) => coinciden(e, reales[i])).length >= esperadas.length * 0.8;
   const pares: Map<number, number> = coincideConteo
     ? new Map(esperadas.map((_, i) => [i, i]))
     : alinearPorSimilitud(esperadas, reales);
