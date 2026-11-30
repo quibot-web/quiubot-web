@@ -5,6 +5,7 @@ import { accesoContenido, duenoParaLeer, recursosSonDelUsuario } from "@/app/lib
 import { CrearPiezaManualSchema, elegirGanchoTipoMenosUsado, lunesDeLaSemana, type PublicacionOrganica } from "@/app/lib/contenido";
 import { vencerPiezasSinVideo } from "@/app/lib/publicadorOrganico";
 import { reelIlustradoActivo } from "@/app/lib/reelIlustrado";
+import { validarIdsPersonajes } from "@/app/lib/personajesKit";
 import { fechaBogota, hoyBogota, inicioDiaBogota, finDiaBogota } from "@/app/lib/fechaBogota";
 
 // Calendario de /contenido (commit 4a, ver docs/diseno/plan_contenido_organico.md
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
   if (!resultado.success) {
     return NextResponse.json({ error: "Datos inválidos para crear el reel." }, { status: 400 });
   }
-  const { receta_organica, programada_para, producto_id, media_ids, tema } = resultado.data;
+  const { receta_organica, programada_para, producto_id, media_ids, tema, protagonista_id, secundarios_ids } = resultado.data;
   // Historia narrada (visuales-v2): solo cuentas del reel ilustrado.
   if (receta_organica === "historia_narrada" && !reelIlustradoActivo(emailBusqueda)) {
     return NextResponse.json({ error: "El formato Historia narrada todavía no está disponible para tu cuenta." }, { status: 403 });
@@ -86,6 +87,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "El producto o las piezas del álbum elegidas no son de tu cuenta." }, { status: 400 });
   }
   const semana = lunesDeLaSemana(fechaBogota(new Date(programada_para)));
+  // "Mis personajes": solo personajes de esta cuenta, solo cuentas del reel
+  // ilustrado. Las columnas se escriben únicamente si hay elección (así nada
+  // cambia para los demás aunque el SQL de personajes no se haya corrido).
+  let elenco: { protagonista_id?: string; secundarios_ids?: string[] } = {};
+  if (protagonista_id && reelIlustradoActivo(emailBusqueda)) {
+    try {
+      const [prota] = await validarIdsPersonajes(usuario.id, [protagonista_id]);
+      if (!prota) return NextResponse.json({ error: "El personaje elegido no es de tu cuenta." }, { status: 400 });
+      const secundarios = (await validarIdsPersonajes(usuario.id, secundarios_ids ?? [])).filter((x) => x !== prota);
+      elenco = { protagonista_id: prota, ...(secundarios.length ? { secundarios_ids: secundarios } : {}) };
+    } catch (err) {
+      return NextResponse.json({ error: err instanceof Error ? err.message : "No se pudieron leer tus personajes." }, { status: 400 });
+    }
+  }
 
   // Tipo de gancho asignado por el código, no por la IA (pedido
   // explícito): rota los 6 tipos dentro de la semana, eligiendo el que
@@ -107,6 +122,7 @@ export async function POST(req: NextRequest) {
       media_ids: media_ids?.length ? media_ids : null,
       estado: "borrador",
       semana,
+      ...elenco,
     })
     .select("*")
     .single();

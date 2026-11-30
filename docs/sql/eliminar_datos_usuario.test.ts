@@ -21,6 +21,11 @@ const TABLAS_SIN_DATOS_DE_USUARIO = [
   "config_home",
 ];
 
+// Tablas de funciones APAGADAS cuyo SQL no se ha corrido (no existen en la
+// base): las ilustraciones con IA (docs/sql/ilustraciones_ia.sql, NO
+// CORRER). Si se reactivan, sus tablas pasan al script de eliminación.
+const TABLAS_DE_FUNCIONES_APAGADAS = ["estilos_marca", "series_organicas", "personajes_serie"];
+
 const raiz = path.resolve(__dirname, "../..");
 const sql = fs.readFileSync(path.join(raiz, "docs/sql/eliminar_datos_usuario.sql"), "utf8");
 const sinComentarios = sql.replace(/--.*$/gm, "");
@@ -43,7 +48,7 @@ describe("script de eliminación de datos de un usuario", () => {
   const borradas = [...sinComentarios.matchAll(/delete from "?([A-Za-z0-9_]+)"?/g)].map((m) => m[1]);
 
   it("cada tabla que usa el código se borra en el paso 2 o está en la lista de tablas sin datos de usuario", () => {
-    const sinCubrir = tablasDelCodigo().filter((t) => !borradas.includes(t) && !TABLAS_SIN_DATOS_DE_USUARIO.includes(t));
+    const sinCubrir = tablasDelCodigo().filter((t) => !borradas.includes(t) && !TABLAS_SIN_DATOS_DE_USUARIO.includes(t) && !TABLAS_DE_FUNCIONES_APAGADAS.includes(t));
     expect(sinCubrir).toEqual([]);
   });
 

@@ -8,6 +8,8 @@
 // extra. La única cadena libre es "metafora", que NUNCA se dibuja: es la
 // explicación de la IA cuando el concepto no está en el catálogo.
 import { z } from "zod";
+import { ElencoSchema, ID_PROTA } from "../kit/elenco";
+import { esIdComposicion } from "../kit/catalogoKit";
 import { CATALOGO, ESCENAS_SOLO_CODIGO, ICONOS_OPCION, ID_ESCENAS, MICRO, definicionAccion } from "./catalogo";
 import { problemasDelPlan, type EscenarioPlan, type PlanIlustrado, MOVIMIENTOS_CAMARA_IA } from "./plan";
 import { caminantesDePlan, crearRegistro, type Registro } from "./registro";
@@ -48,6 +50,9 @@ export const PlanIlustradoSchema = z
           .strict()
       )
       .min(1),
+    // Elenco fijo (lo pone el código) y lo que falta en el kit (lo anota la IA).
+    elenco: ElencoSchema.optional(),
+    faltantes: z.array(z.object({ escena_id: z.string(), elemento: z.string().trim().min(2).max(60) }).strict()).max(12).optional(),
     // Ilustraciones por escena con IA (las pone el código, después).
     ilustracionesIA: z
       .array(z.object({ escena_id: z.string(), url: z.string().url(), camara: z.enum(MOVIMIENTOS_CAMARA_IA), descripcion: z.string().max(700).optional(), frase: z.string().max(600).optional() }).strict())
@@ -59,21 +64,23 @@ export const PlanIlustradoSchema = z
     // Historia narrada: los textos del cartel de opciones (los pone el código).
     opciones: z.object({ a: z.string().min(1).max(30), b: z.string().min(1).max(30), iconoA: z.enum(ICONOS_OPCION).optional(), iconoB: z.enum(ICONOS_OPCION).optional() }).strict().optional(),
     // Lo pone el código (escenarioDeNarracion).
-    escenario: z.object({ rubro: z.enum(["ropa"]).optional(), mensajes: z.boolean().optional() }).strict().optional(),
+    escenario: z.object({ rubro: z.enum(["ropa", "pasteleria"]).optional(), mensajes: z.boolean().optional() }).strict().optional(),
   })
   .strict();
 
 // El escenario de un reel según lo que dice la voz (lo pone el código).
 export function escenarioDeNarracion(narraciones: { narracion: string }[]): EscenarioPlan | undefined {
   const t = narraciones.map((n) => n.narracion).join(" ");
-  const e: EscenarioPlan = { ...(HABLA_DE_ROPA.test(t) ? { rubro: "ropa" as const } : {}), ...(/whats\s?app|mensajes?\b|te escrib|escr[ií]ban/i.test(t) ? { mensajes: true } : {}) };
+  const rubro = HABLA_DE_ROPA.test(t) ? ("ropa" as const) : HABLA_DE_PASTELERIA.test(t) ? ("pasteleria" as const) : undefined;
+  const e: EscenarioPlan = { ...(rubro ? { rubro } : {}), ...(/whats\s?app|mensajes?\b|te escrib|escr[ií]ban/i.test(t) ? { mensajes: true } : {}) };
   return Object.keys(e).length ? e : undefined;
 }
 
 // Ritmo: la voz va a ~2,8 palabras por segundo; 7 palabras ~ 2,5 s. Es
 // la GUÍA antes de la voz; la regla final es por tiempo (MAX_SEGUNDOS_SIN_CAMBIO).
 export const MAX_PALABRAS_SIN_ACCION = 7;
-export const MAX_SEGUNDOS_SIN_CAMBIO = 2.5;
+// ~2 s (pedido del 30 nov 2026: "ningún plano igual más de ~2 s").
+export const MAX_SEGUNDOS_SIN_CAMBIO = 2.0;
 // Acciones seguidas en islas distintas: la cámara necesita viajar.
 export const MIN_PALABRAS_ENTRE_ISLAS = 2;
 // Con los tiempos reales: separación mínima entre islas distintas.
@@ -89,6 +96,7 @@ export const MIN_PALABRAS_IRSE_Y_VOLVER = 4;
 // Entre dos que pasan de largo en el mismo lugar (de a uno, nunca dos a la vez).
 export const MIN_PALABRAS_ENTRE_PASOS = 5;
 export const HABLA_DE_ROPA = /\b(ropa|prendas?|boutique|vestidos?|camisas?|blusas?|jeans|moda)\b/i;
+export const HABLA_DE_PASTELERIA = /\b(tortas?|pasteler[ií]as?|pasteles?|postres?|panader[ií]as?|ponqu[eé]s?|cupcakes?|reposter[ií]a)\b/i;
 // Lo que justifica celebrar o aplaudir en la frase.
 // "meta" solo como objetivo ("tu meta"): "Meta" la empresa no justifica celebrar.
 export const JUSTIFICA_CELEBRAR = /(logr|gan[oóaé]|vend[ií]|vendes|vende\b|compr[aó]|éxito|exito|felic|celebr|aplau|lo hiciste|funcion[oó]|resultado|(?:tu|la|su|mi) meta\b|r[eé]cord|genial|incre[ií]ble|por fin|¡)/i;
@@ -128,14 +136,39 @@ const islaEn = (registro: Registro) => (escena: string) => registro.escena(escen
 // apertura no se repite).
 // Historia narrada: las frases (escena_id) de la opción A y de la B.
 export type OpcionesDeHistoria = { a: string; b: string };
-export function validarPlanIlustrado(plan: unknown, escenas: { id: string; narracion: string }[], opciones: { historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria } = {}): string[] {
+
+// Solo kit (30 nov 2026, cuentas del reel ilustrado): las islas de objeto
+// suelto (billetera, multitud, reloj, gráfica) dejaban "fondo negro con un
+// objeto suelto"; cada frase va con una composición del kit (lugar +
+// personaje u objeto), y el celular solo cuando la frase habla de la pantalla.
+export const ISLAS_SUELTAS = ["billetera", "multitud", "reloj_cliente", "grafica"] as const;
+export const HABLA_DE_PANTALLA = /celular|tel[eé]fono|pantalla|feed|publicaci[oó]n|\bpost\b|anuncio|\bchat|mensaje|whats\s?app|instagram|facebook|\bmeta\b|\blikes?\b|me gusta|coraz[oó]n|comentari|historias|promocion|bot[oó]n|perfil|seguidor|redes|\bvideo|\breel|scroll|desliz|escrib|notificaci|s[ií]gue(nos|me)|\bseguir/i;
+export type ReglasPlan = { historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria; soloKit?: boolean; conProta?: boolean };
+
+export function problemasSoloKit(p: PlanIlustrado, escenas: { id: string; narracion: string }[], registro: Registro, conProta: boolean): string[] {
+  const problemas: string[] = [];
+  const narracion = Object.fromEntries(escenas.map((e) => [e.id, e.narracion]));
+  for (const f of p.frases) {
+    if (f.acciones.some((a) => a.escena === "opciones")) continue; // el cartel final lo pone el código
+    for (const a of f.acciones) if ((ISLAS_SUELTAS as readonly string[]).includes(a.escena)) problemas.push(`${f.escena_id}: "${a.escena}" es un objeto suelto sobre un fondo vacío; usa una composición del kit (un lugar con el personaje o el objeto)`);
+    const reales = f.acciones.filter((a) => a.accion !== MICRO);
+    const conCelular = reales.some((a) => registro.escena(a.escena)?.celular);
+    const conKit = reales.some((a) => esIdComposicion(a.escena));
+    if (!conCelular && !conKit) problemas.push(`${f.escena_id}: la frase necesita su escena completa: una composición del kit (lugar + personaje u objeto)`);
+    if (conCelular && !HABLA_DE_PANTALLA.test(narracion[f.escena_id] ?? "")) problemas.push(`${f.escena_id}: el celular solo va cuando la frase habla de la pantalla (publicación, anuncio, chat, mensajes, likes); aquí usa una composición del kit`);
+  }
+  if (conProta && !(p.composiciones ?? []).some((c) => c.personajes.some((x) => x.id === ID_PROTA))) problemas.push(`el protagonista tiene que aparecer con id "${ID_PROTA}" en al menos una composición del kit`);
+  return problemas;
+}
+
+export function validarPlanIlustrado(plan: unknown, escenas: { id: string; narracion: string }[], opciones: ReglasPlan = {}): string[] {
   const parseado = PlanIlustradoSchema.safeParse(plan);
   if (!parseado.success) return parseado.error.issues.map((i) => `${i.path.join(".") || "plan"}: ${i.message}`);
   const p = parseado.data as PlanIlustrado;
   const registro = crearRegistro(p.composiciones, "", { caminantes: caminantesDePlan(p) });
   const islaDe = islaEn(registro);
   const palabras = Object.fromEntries(escenas.map((e) => [e.id, contarPalabras(e.narracion)]));
-  const problemas = [...(parseado.data.composiciones ?? []).flatMap((c) => problemasComposicion(c)), ...problemasDelPlan(p, palabras, registro), ...problemasVariedad(p, opciones.historial ?? [])];
+  const problemas = [...(parseado.data.composiciones ?? []).flatMap((c) => problemasComposicion(c)), ...problemasDelPlan(p, palabras, registro), ...problemasVariedad(p, opciones.historial ?? []), ...(opciones.soloKit ? problemasSoloKit(p, escenas, registro, opciones.conProta ?? false) : [])];
 
   // El cartel de opciones solo lo pone el código (con sus textos en el plan).
   if (!p.opciones && p.frases.some((f) => f.acciones.some((a) => (ESCENAS_SOLO_CODIGO as readonly string[]).includes(a.escena)))) problemas.push(`la escena "opciones" no está disponible: usa las del catálogo`);
@@ -324,8 +357,8 @@ export function ajustarPlanConTiempos(plan: PlanIlustrado, palabrasPorEscena: { 
   return { plan: copia, ajustes };
 }
 
-export function accionesDisponiblesTexto(): string {
-  return ID_ESCENAS.filter((e) => !(ESCENAS_SOLO_CODIGO as readonly string[]).includes(e)).map((e) => `- ${e} (${CATALOGO[e].isla === "celular" ? "pantalla del celular" : "objeto del mundo"}):\n${Object.keys(CATALOGO[e].acciones).filter((a) => a !== MICRO).map((a) => `    · ${a}: ${definicionAccion(e, a)!.descripcion}`).join("\n")}`).join("\n");
+export function accionesDisponiblesTexto(solo?: readonly string[]): string {
+  return ID_ESCENAS.filter((e) => !(ESCENAS_SOLO_CODIGO as readonly string[]).includes(e) && (!solo || solo.includes(e))).map((e) => `- ${e} (${CATALOGO[e].isla === "celular" ? "pantalla del celular" : "objeto del mundo"}):\n${Object.keys(CATALOGO[e].acciones).filter((a) => a !== MICRO).map((a) => `    · ${a}: ${definicionAccion(e, a)!.descripcion}`).join("\n")}`).join("\n");
 }
 
 // ---------- Arreglos de ritmo (fase 2, staging 23 nov 2026) ----------

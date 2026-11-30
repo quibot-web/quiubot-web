@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, use } from "react";
 import TarjetaIlustracionesIA from "../TarjetaIlustracionesIA";
+import { ILUSTRACIONES_IA_ACTIVAS } from "@/app/lib/ilustracionIA/config";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import EditorEscena from "@/app/video/EditorEscena";
@@ -600,7 +601,7 @@ export default function RevisionPiezaPage({ params }: { params: Promise<{ id: st
               </div>
 
               {/* Ilustraciones con IA: solo reels con plan ilustrado (cuentas de la lista). */}
-              {guion.ilustrado && pieza.estado === "borrador" && <TarjetaIlustracionesIA piezaId={id} onGuion={setGuion} />}
+              {ILUSTRACIONES_IA_ACTIVAS && guion.ilustrado && pieza.estado === "borrador" && <TarjetaIlustracionesIA piezaId={id} onGuion={setGuion} />}
 
               <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
                 <button type="button" onClick={guardarCambios} disabled={guardando} style={botonSecundario}>

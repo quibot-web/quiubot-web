@@ -19,12 +19,26 @@ const METAFORAS = [
   "seguir la cuenta, llamado a la acción -> perfil (aparece, toque_seguir)",
 ];
 
+// Solo kit (30 nov 2026): los conceptos se cuentan con LUGARES del kit y su
+// protagonista, nunca con objetos sueltos sobre fondo vacío.
+const METAFORAS_KIT = [
+  "gastar plata, presupuesto, pérdidas -> prota en su negocio, preocupado (triste o se_aburre), junto al mostrador o la caja",
+  "ventas, clientes que compran -> clientes que entran (entra) y se llevan algo (bolsa en_mano_de ellos con visible:false y <bolsa>.aparece)",
+  "esperar, demora, clientes que se van -> un cliente que se_aburre y se_va mientras prota mira_el_celular",
+  "un logro, algo que salió bien -> prota feliz o celebra (solo si la frase lo dice)",
+  "dudar, pensar, decidir -> prota con apoyar_cabeza / quieto mirando el producto",
+  "anuncios, publicaciones, likes, mensajes, WhatsApp -> el celular (feed, publicacion, chat), y si se puede antes prota sosteniéndolo (celular en_mano_de prota + prota.mira_el_celular)",
+];
+
+export type ElencoParaPrompt = { prota?: { tipo: string; nombre: string }; secundarios?: { tipo: string; nombre: string }[] };
+
 // conKit (visuales-v2, solo cuentas de REELS_ILUSTRADOS_EMAILS): la IA
 // también puede armar lugares con el kit de escenas.
 // historial: huellas de los últimos reels de la cuenta (variedad).
 // opcionesDeHistoria: en una historia narrada, las frases de la opción A y
 // de la opción B (cada una con su propia escena, ver validarPlan).
-export function construirPromptPlanIlustrado(escenas: { id: string; narracion: string }[], erroresPrevios?: string[], opciones: { conKit?: boolean; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria } = {}): string {
+export function construirPromptPlanIlustrado(escenas: { id: string; narracion: string }[], erroresPrevios?: string[], opciones: { conKit?: boolean; soloKit?: boolean; elenco?: ElencoParaPrompt; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria } = {}): string {
+  if (opciones.soloKit) return construirPromptSoloKit(escenas, erroresPrevios, opciones);
   const variedad = textoVariedadParaPrompt(opciones.historial ?? []);
   const frases = escenas
     .map((e) => {
@@ -71,6 +85,51 @@ ${
       ? `{"composiciones":[ /* opcional: solo si usas el kit */ ],"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1},{"escena":"k_salon","accion":"profesora.senala","palabra":6,"objetivo":"dibujo_nina"}],"metafora":"opcional"}]}`
       : `{"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1}],"metafora":"opcional"}]}`
   }${
+    erroresPrevios && erroresPrevios.length > 0 ? `\n\nTU RESPUESTA ANTERIOR TUVO ESTOS PROBLEMAS, CORRÍGELOS:\n${erroresPrevios.map((e) => `- ${e}`).join("\n")}` : ""
+  }`;
+}
+
+// Modo solo kit: cada frase es un LUGAR del kit con su protagonista (o el
+// celular cuando la frase habla de la pantalla). Sin objetos sueltos.
+function construirPromptSoloKit(escenas: { id: string; narracion: string }[], erroresPrevios: string[] | undefined, opciones: { elenco?: ElencoParaPrompt; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria }): string {
+  const variedad = textoVariedadParaPrompt(opciones.historial ?? []);
+  const frases = escenas.map((e) => `${e.id}: ${e.narracion.trim().split(/\s+/).filter(Boolean).map((p, i) => `[${i}]${p}`).join(" ")}`).join("\n");
+  const prota = opciones.elenco?.prota;
+  const secundarios = opciones.elenco?.secundarios ?? [];
+  return `Eres director de animación de reels ilustrados con un kit de personajes y lugares dibujados. La voz ya está escrita; decides QUÉ SE VE en cada frase. Todo es el kit: lugares (tienda, cocina, calle, salón, tienda de ropa) con personajes y objetos, y un celular SOLO cuando la frase habla de la pantalla. Nunca texto: el único texto es el subtítulo.
+
+CELULAR (solo cuando la frase nombra la pantalla: publicación, anuncio, chat, mensajes, likes, WhatsApp, Instagram):
+${accionesDisponiblesTexto(["feed", "publicacion", "chat", "perfil"])}
+${catalogoKitTexto()}
+${variedad ? `${variedad}\n` : ""}PROTAGONISTA
+- El "tú" de la historia (el dueño o la dueña del negocio) es SIEMPRE el personaje con id "prota" en las composiciones.${prota ? ` Es ${prota.nombre}, tipo "${prota.tipo}": usa ese tipo y NO le pongas piel, pelo, peinado, ropa ni accesorio (los pone el código).` : " Elige su tipo según la historia (dueña: emprendedora; dueño: emprendedor) y no le pongas piel, pelo, ropa ni accesorio (los pone el código)."}${secundarios.length ? `\n- Secundarios fijos: ${secundarios.map((x, i) => `id "sec${i + 1}" = ${x.nombre} (tipo "${x.tipo}")`).join("; ")}. Úsalos cuando la historia los necesite, con esos ids y tipos.` : ""}
+- Que aparezca en casi todas las escenas: es la historia de esa persona.
+
+METÁFORAS CON EL KIT (si la frase habla de algo que no se puede mostrar literal):
+${METAFORAS_KIT.map((m) => `- ${m}`).join("\n")}
+
+NARRACIÓN (cada palabra con su número entre corchetes, por frase):
+${frases}
+
+REGLAS
+1. Una entrada por frase, en el mismo orden, con su "escena_id".
+2. CADA FRASE CON SU ESCENA COMPLETA: una composición del kit (un lugar con el personaje y/o el objeto de la frase) o el celular si la frase habla de la pantalla. Nunca una escena vacía ni un objeto suelto.
+3. Que se vea lo que se narra: el lugar, la acción y los objetos que nombra la frase. Si nombra algo que el kit NO tiene (por ejemplo cremas, una cámara, una maleta, una caja registradora), usa lo más cercano del kit y anótalo en "faltantes": [{"escena_id":"e2","elemento":"cremas"}]. Solo cosas CONCRETAS que se podrían dibujar (objetos, muebles, lugares, animales), en una o dos palabras; el dinero en efectivo se anota como "dinero". NO anotes ideas abstractas (arriendo, cuentas, presupuesto, ventas, impulso).
+4. Cada acción va amarrada a la palabra que la nombra o la provoca ("palabra" = el número entre corchetes de ESA frase). La primera acción del reel va en la palabra 0 o 1.
+5. Nunca más de ${MAX_PALABRAS_SIN_ACCION} palabras seguidas sin una acción: cambia de pose, de expresión o de objeto a menudo (ningún plano quieto).
+6. Dos acciones seguidas en lugares distintos van separadas al menos ${MIN_PALABRAS_ENTRE_ISLAS} palabras. feed, publicacion, chat y perfil son el MISMO lugar (el celular). Una pantalla del celular se queda al menos ${MIN_PALABRAS_POR_PANTALLA} palabras.
+7. Antes de mostrar la pantalla del celular, si se puede, una acción de prota con el celular en la mano (objeto celular en_mano_de prota y prota.mira_el_celular).
+8. La publicación o el anuncio del que habla la voz es SIEMPRE de la marca (el código pone su nombre y su producto); no inventes cuentas.
+9. De 1 a 4 acciones por frase; cada acción en su propia palabra. El perfil (aparece, toque_seguir) solo en la última frase.
+10. Nunca inventes datos ni escribas texto para la pantalla.${
+    opciones.opcionesDeHistoria
+      ? `
+11. DOS OPCIONES: la frase ${opciones.opcionesDeHistoria.a} es la opción A y la frase ${opciones.opcionesDeHistoria.b} es la opción B: cada una con su propia escena, sin repetir escena ni composición entre las dos, y que se vean distintas (por ejemplo, promocionar una publicación = publicacion con suben_likes y toca_promocionar; un anuncio para que escriban = feed.aparece_anuncio y luego chat.llega_mensaje).`
+      : ""
+  }
+
+RESPONDE SOLO este JSON:
+{"composiciones":[{"id":"k_tienda","fondo":"tienda","personajes":[{"id":"prota","tipo":"emprendedora","posicion":"centro","pose":"parado","expresion":"normal"}],"objetos":[]}],"frases":[{"escena_id":"e1","acciones":[{"escena":"k_tienda","accion":"prota.acomoda","palabra":1}]}],"faltantes":[]}${
     erroresPrevios && erroresPrevios.length > 0 ? `\n\nTU RESPUESTA ANTERIOR TUVO ESTOS PROBLEMAS, CORRÍGELOS:\n${erroresPrevios.map((e) => `- ${e}`).join("\n")}` : ""
   }`;
 }

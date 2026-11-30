@@ -1,3 +1,9 @@
+-- ************************************************************
+-- NO CORRER (30 nov 2026). Las ilustraciones con IA quedaron APAGADAS
+-- (app/lib/ilustracionIA/config.ts): todo el reel ilustrado se anima con
+-- el kit. Este SQL solo hace falta si algún día se reactivan. Lo vigente
+-- es docs/sql/personajes_kit.sql.
+-- ************************************************************
 -- ============================================================
 -- Ilustraciones por escena con IA + personajes de serie (fases 1 y 2,
 -- 30 nov 2026). SIN CORRER: lo corre Juan José en el editor SQL de

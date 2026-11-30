@@ -14,6 +14,7 @@ import { generarIlustraciones } from "@/app/lib/ilustracionIA/generarIlustracion
 import { MODELO_IMAGEN_POR_DEFECTO, type CalidadImagen } from "@/app/lib/ilustracionIA/openaiImagenes";
 import { MENSAJE_FALTA_SQL, carpetaMarca, crearSerie, crearSubida, descargarImagen, estiloDeMarca, guardarEstiloMarca, guardarPersonajes, personajesDeSerie, serieDePieza } from "@/app/lib/ilustracionIA/datos";
 import type { Guion } from "@/video/guion.schema";
+import { ILUSTRACIONES_IA_ACTIVAS } from "@/app/lib/ilustracionIA/config";
 
 // Ilustraciones por escena con IA (fases 1 y 2). Solo cuentas de
 // REELS_ILUSTRADOS_EMAILS. GET: el estimado de costo (antes de gastar).
@@ -22,6 +23,8 @@ import type { Guion } from "@/video/guion.schema";
 type Pieza = { id: string; estado: string; tema: string | null; guion: Guion | null; serie_id?: string | null; continua_de_id?: string | null };
 const CALIDADES: CalidadImagen[] = ["low", "medium", "high"];
 const esCalidad = (x: unknown): x is CalidadImagen => typeof x === "string" && (CALIDADES as string[]).includes(x);
+
+const DESACTIVADAS = () => NextResponse.json({ error: "Las ilustraciones con IA están desactivadas." }, { status: 404 });
 
 async function cargar(id: string) {
   const acceso = await accesoContenido<{ openai_key: string | null; cloudinary_name: string | null; cloudinary_key: string | null; cloudinary_secret: string | null }>("openai_key, cloudinary_name, cloudinary_key, cloudinary_secret");
@@ -39,6 +42,7 @@ function narracionesDe(guion: Guion): { id: string; narracion: string }[] {
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!ILUSTRACIONES_IA_ACTIVAS) return DESACTIVADAS();
   const { id } = await params;
   const c = await cargar(id);
   if ("error" in c && c.error) return c.error;
@@ -71,6 +75,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!ILUSTRACIONES_IA_ACTIVAS) return DESACTIVADAS();
   const { id } = await params;
   const cuerpo = (await req.json().catch(() => null)) as { estilo?: unknown; calidad?: unknown; confirmado?: unknown } | null;
   if (cuerpo?.confirmado !== true) return NextResponse.json({ error: "Confirma el costo estimado antes de generar las ilustraciones." }, { status: 400 });

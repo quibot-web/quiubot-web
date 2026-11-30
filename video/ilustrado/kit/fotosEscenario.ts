@@ -6,7 +6,7 @@
 //   - prendas: ropa colgada en un perchero (la publicación propia de la marca).
 //   - modelo: una persona del kit luciendo la ropa (la foto del anuncio).
 import { COLORES_ROPA } from "./catalogoKit";
-import { prenda } from "./dibujoLugares";
+import { prenda, svgBolsa, svgCaja, svgTorta, TORTA, BOLSA, CAJA } from "./dibujoLugares";
 import { svgAntebrazo, svgBrazo, svgCabeza, svgCuerpo, svgPeloAtras, svgRasgos, type AspectoPersonaje, type ParteSvg } from "./dibujoPersonaje";
 import { proporciones } from "./poses";
 import type { Pieza } from "./piezas";
@@ -18,7 +18,10 @@ const svg = (ancho: number, alto: number, cuerpo: string) => `<svg xmlns="http:/
 // el centro del giro).
 const poner = (p: ParteSvg, x: number, y: number, conAncla = false) => `<g transform="translate(${x} ${y})">${p.svg.replace("<svg ", `<svg x="${conAncla ? -p.ancla.x : 0}" y="${conAncla ? -p.ancla.y : 0}" `)}</g>`;
 
-export type Rubro = "ropa";
+// ropa: prendas y modelo; pasteleria: tortas; producto: cualquier otro
+// negocio (caja de regalo y bolsa en los colores de la marca). Siempre hay
+// una foto del producto: nunca la foto de prueba ni una cuenta ajena.
+export type Rubro = "ropa" | "pasteleria" | "producto";
 export const ANCHO_FOTO = 900;
 export const ALTO_FOTO = 800; // misma proporción que la foto de un anuncio en el feed
 
@@ -69,11 +72,37 @@ export function svgFotoModelo(a: AspectoPersonaje = MODELO): ParteSvg {
   return { svg: svg(ANCHO_FOTO, ALTO_FOTO, s.join("")), ancho: ANCHO_FOTO, alto: ALTO_FOTO, ancla: { x: 0, y: 0 } };
 }
 
-export const CLAVE_FOTO = { prendas: "foto:prendas", modelo: "foto:modelo" } as const;
-export function piezasDeEscenario(rubro: Rubro | undefined): Pieza[] {
-  if (rubro !== "ropa") return [];
-  return [
-    { clave: CLAVE_FOTO.prendas, parte: svgFotoPrendas() },
-    { clave: CLAVE_FOTO.modelo, parte: svgFotoModelo() },
-  ];
+// Una parte puesta en (x, y) con escala k (el ancla no se usa).
+const ponerEscalada = (p: ParteSvg, x: number, y: number, k: number) => `<g transform="translate(${x} ${y}) scale(${k})">${p.svg}</g>`;
+
+// Tortas del kit en una repisa (la publicación de una pastelería).
+export function svgFotoTortas(): ParteSvg {
+  const s: string[] = [fondoEstudio("#FFF1E4", "#F6D9C2")];
+  s.push(`<rect x="60" y="560" width="780" height="26" rx="10" fill="#C98E62"/><rect x="60" y="586" width="780" height="14" fill="#9A6440" opacity="0.5"/>`);
+  const t = svgTorta();
+  s.push(ponerEscalada(t, 70, 560 - TORTA.alto * 1.25, 1.25), ponerEscalada(t, 330, 560 - TORTA.alto * 1.25, 1.25), ponerEscalada(t, 590, 560 - TORTA.alto * 1.25, 1.25));
+  s.push(ponerEscalada(t, 260, 720 - TORTA.alto * 0.7, 0.7), ponerEscalada(t, 470, 720 - TORTA.alto * 0.7, 0.7));
+  return { svg: svg(ANCHO_FOTO, ALTO_FOTO, s.join("")), ancho: ANCHO_FOTO, alto: ALTO_FOTO, ancla: { x: 0, y: 0 } };
+}
+
+// Producto genérico de la marca: una caja de regalo con cinta del color de
+// la marca y una bolsa de compras al lado.
+export function svgFotoProducto(colorMarca = "#534AB7"): ParteSvg {
+  const s: string[] = [fondoEstudio("#F4F1FF", "#E3DDF7")];
+  s.push(`<ellipse cx="450" cy="700" rx="330" ry="40" fill="#000000" opacity="0.08"/>`);
+  s.push(ponerEscalada(svgCaja(), 150, 700 - CAJA.alto * 2.2, 2.2));
+  s.push(`<rect x="${150 + CAJA.ancho * 1.1 - 22}" y="${700 - CAJA.alto * 2.2}" width="44" height="${CAJA.alto * 2.2}" fill="${colorMarca}"/>`);
+  s.push(ponerEscalada(svgBolsa(), 560, 700 - BOLSA.alto * 1.6, 1.6));
+  return { svg: svg(ANCHO_FOTO, ALTO_FOTO, s.join("")), ancho: ANCHO_FOTO, alto: ALTO_FOTO, ancla: { x: 0, y: 0 } };
+}
+
+export const CLAVE_FOTO = { prendas: "foto:prendas", modelo: "foto:modelo", tortas: "foto:tortas", producto: "foto:producto" } as const;
+// La foto principal del producto (la del anuncio y la publicación).
+export function claveFotoPrincipal(rubro: Rubro | undefined): string {
+  return rubro === "ropa" ? CLAVE_FOTO.modelo : rubro === "pasteleria" ? CLAVE_FOTO.tortas : CLAVE_FOTO.producto;
+}
+export function piezasDeEscenario(rubro: Rubro | undefined, colorMarca?: string): Pieza[] {
+  if (rubro === "ropa") return [{ clave: CLAVE_FOTO.prendas, parte: svgFotoPrendas() }, { clave: CLAVE_FOTO.modelo, parte: svgFotoModelo() }];
+  if (rubro === "pasteleria") return [{ clave: CLAVE_FOTO.tortas, parte: svgFotoTortas() }];
+  return [{ clave: CLAVE_FOTO.producto, parte: svgFotoProducto(colorMarca) }];
 }

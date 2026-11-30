@@ -75,7 +75,7 @@ export async function generarHistoriaNarrada(params: ParametrosGenerarGuionConVo
   // es el cartel). Antes de pagar la voz.
   const narraciones = guion.escenas.map((e) => ({ id: e.id, narracion: e.narracion ?? "" }));
   const historia = preguntaEn === null ? narraciones : narraciones.slice(0, preguntaEn);
-  const p = await generarPlanIlustrado(historia, params.llamarIAPlan ?? llamar, 3, { conKit: true, historial: params.historialVisual ?? [], opcionesDeHistoria: frasesDeLasOpciones(historia) });
+  const p = await generarPlanIlustrado(historia, params.llamarIAPlan ?? llamar, 3, { conKit: true, soloKit: true, elenco: params.elenco ?? null, historialFichas: params.historialFichas ?? [], historial: params.historialVisual ?? [], opcionesDeHistoria: frasesDeLasOpciones(historia) });
   if (!p.ok) return { ok: false, status: 502, error: MENSAJE_ILUSTRACION_FALLIDA, resumenErrores: p.errores };
   // El escenario sale de TODA la historia (también de la pregunta final).
   const escenario = escenarioDeNarracion(narraciones);

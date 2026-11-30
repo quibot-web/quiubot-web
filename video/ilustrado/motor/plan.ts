@@ -3,6 +3,7 @@
 // En la fase 2 lo escribe la IA (con validación); en la fase 1 lo usa el
 // prototipo como dato fijo.
 import type { Variedad } from "../kit/variedad";
+import type { Elenco } from "../kit/elenco";
 import type { LineaDeTiempo } from "../tiempoIlustrado";
 import type { ComposicionKit } from "../kit/catalogoKit";
 import type { OpcionesCartel } from "./catalogo";
@@ -19,7 +20,7 @@ export type FrasePlan = { escena_id: string; acciones: AccionPlan[]; metafora?: 
 // escenario: lo que el código sabe de la historia por la narración (rubro,
 // si se habla de mensajes): cambia las fotos ilustradas, el botón del
 // anuncio y los mensajes del chat. Nunca lo escribe la IA.
-export type EscenarioPlan = { rubro?: "ropa"; mensajes?: boolean };
+export type EscenarioPlan = { rubro?: "ropa" | "pasteleria"; mensajes?: boolean };
 // Ilustraciones por escena generadas con IA (fase 1, 30 nov 2026): una
 // imagen por frase, a pantalla completa ENCIMA del mundo del kit mientras
 // dura esa frase. Si una frase no tiene ilustración, se ve el kit de
@@ -36,7 +37,11 @@ export function conIlustracionesVigentes(plan: PlanIlustrado, narraciones: { id:
   const vigentes = plan.ilustracionesIA.filter((il) => il.frase === undefined || il.frase.trim() === texto[il.escena_id]);
   return { ...plan, ilustracionesIA: vigentes };
 }
-export type PlanIlustrado = { frases: FrasePlan[]; composiciones?: ComposicionKit[]; variedad?: Variedad; opciones?: OpcionesCartel; escenario?: EscenarioPlan; ilustracionesIA?: IlustracionIA[] };
+// elenco: los rasgos fijos de "prota" (y "sec1/sec2"), impuestos por el
+// código (kit/elenco.ts). faltantes: lo que la narración nombra y el kit no
+// tiene (se registra para agregarlo en las próximas tandas).
+export type FaltanteKit = { escena_id: string; elemento: string };
+export type PlanIlustrado = { frases: FrasePlan[]; composiciones?: ComposicionKit[]; variedad?: Variedad; opciones?: OpcionesCartel; escenario?: EscenarioPlan; ilustracionesIA?: IlustracionIA[]; elenco?: Elenco; faltantes?: FaltanteKit[] };
 
 // Una acción ya con su cuadro global.
 export type Disparo = AccionPlan & { cuadro: number; frase: string; inicioFrase: number };

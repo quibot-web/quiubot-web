@@ -301,14 +301,17 @@ describe("generarGuionConVoz", () => {
   });
 
   describe("reel ilustrado (fase 2)", () => {
+    // Solo kit: lugares del kit con "prota" y el celular solo en las frases
+    // que hablan de la pantalla (botón, anuncio, mensaje, síguenos).
     const PLAN_FIXTURE = {
+      composiciones: [{ id: "k_tienda", fondo: "tienda", personajes: [{ id: "prota", tipo: "emprendedora", posicion: "centro", pose: "parado", expresion: "normal" }], objetos: [] }],
       frases: [
-        { escena_id: "e1", acciones: [{ escena: "feed", accion: "aparece_anuncio", palabra: 1 }, { escena: "feed", accion: "lo_miran", palabra: 5 }] },
-        { escena_id: "e2", acciones: [{ escena: "feed", accion: "desliza", palabra: 3 }, { escena: "feed", accion: "se_detiene", palabra: 6 }] },
+        { escena_id: "e1", acciones: [{ escena: "k_tienda", accion: "prota.saluda", palabra: 1 }, { escena: "k_tienda", accion: "prota.feliz", palabra: 4 }] },
+        { escena_id: "e2", acciones: [{ escena: "feed", accion: "aparece_anuncio", palabra: 1 }, { escena: "feed", accion: "lo_miran", palabra: 5 }] },
         { escena_id: "e3", acciones: [{ escena: "chat", accion: "llega_mensaje", palabra: 3 }, { escena: "chat", accion: "llega_mensaje", palabra: 5 }] },
-        { escena_id: "e4", acciones: [{ escena: "chat", accion: "responde", palabra: 1 }, { escena: "chat", accion: "se_vuelve_venta", palabra: 3 }] },
-        { escena_id: "e5", acciones: [{ escena: "billetera", accion: "se_llena", palabra: 0 }] },
-        { escena_id: "e6", acciones: [{ escena: "perfil", accion: "aparece", palabra: 0 }, { escena: "perfil", accion: "toque_seguir", palabra: 1 }] },
+        { escena_id: "e4", acciones: [{ escena: "chat", accion: "responde", palabra: 0 }, { escena: "chat", accion: "se_vuelve_venta", palabra: 2 }] },
+        { escena_id: "e5", acciones: [{ escena: "k_tienda", accion: "prota.acomoda", palabra: 0 }] },
+        { escena_id: "e6", acciones: [{ escena: "perfil", accion: "aparece", palabra: 1 }] },
       ],
     };
     function prepararVoz() {

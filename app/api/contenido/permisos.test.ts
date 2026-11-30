@@ -5,6 +5,8 @@
 // Nunca contra la base real.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { lunesDeLaSemana } from "@/app/lib/contenido";
+import { hoyBogota } from "@/app/lib/fechaBogota";
 
 type Fila = Record<string, unknown>;
 let tablas: Record<string, Fila[]>;
@@ -91,6 +93,8 @@ const rutaAcceso = await import("./acceso/route");
 const rutaMusica = await import("./musica/route");
 
 const futuro = (dias: number) => new Date(Date.now() + dias * 86400e3).toISOString();
+// La semana que pide el calendario sin ?semana= es la actual (no una fecha fija).
+const SEMANA_ACTUAL = lunesDeLaSemana(hoyBogota());
 const PIEZA_DE_B = "pieza-b";
 const ctx = (id = PIEZA_DE_B) => ({ params: Promise.resolve({ id }) });
 const json = (url: string, metodo: string, cuerpo?: unknown) => new NextRequest(`http://x${url}`, { method: metodo, ...(cuerpo !== undefined ? { body: JSON.stringify(cuerpo) } : {}) });
@@ -117,9 +121,9 @@ beforeEach(() => {
       { id: "arranque", email: "ar@cliente.com", rol: "usuario", plan: "arranque", activo: true, fecha_vencimiento: null, en_trial: false, openai_key: "kr" },
     ],
     publicaciones_organicas: [
-      { id: PIEZA_DE_B, user_id: "b", estado: "borrador", tema: "Tema de B", receta_organica: "consejos_numerados", semana: "2026-11-23", programada_para: futuro(3), guion: GUION_B, media_ids: null, control_calidad: null },
-      { id: "pieza-b-lista", user_id: "b", estado: "lista", tema: "Lista de B", receta_organica: "consejos_numerados", semana: "2026-11-23", programada_para: futuro(3), guion: GUION_B, url_video: "https://v.mp4", control_calidad: { aprobado: false } },
-      { id: "pieza-a", user_id: "a", estado: "error", tipo_error: "calidad", tema: "Tema de A", receta_organica: "consejos_numerados", semana: "2026-11-23", programada_para: futuro(3), guion: null, control_calidad: { aprobado: false } },
+      { id: PIEZA_DE_B, user_id: "b", estado: "borrador", tema: "Tema de B", receta_organica: "consejos_numerados", semana: SEMANA_ACTUAL, programada_para: futuro(3), guion: GUION_B, media_ids: null, control_calidad: null },
+      { id: "pieza-b-lista", user_id: "b", estado: "lista", tema: "Lista de B", receta_organica: "consejos_numerados", semana: SEMANA_ACTUAL, programada_para: futuro(3), guion: GUION_B, url_video: "https://v.mp4", control_calidad: { aprobado: false } },
+      { id: "pieza-a", user_id: "a", estado: "error", tipo_error: "calidad", tema: "Tema de A", receta_organica: "consejos_numerados", semana: SEMANA_ACTUAL, programada_para: futuro(3), guion: null, control_calidad: { aprobado: false } },
     ],
     album_creativos: [{ id: "foto-b", user_id: "b", url_imagen: "https://b.jpg", tipo: "imagen" }],
     productos: [{ id: "prod-b", user_id: "b" }],
@@ -243,7 +247,7 @@ describe("planes: solo Crecimiento y Escala (vigentes) usan Contenido; Arranque 
     const a = await puede("ar@cliente.com");
     expect(a).toMatchObject({ puedeCrear: false, motivo: { codigo: "plan_sin_contenido" } });
     expect(a.motivo!.mensaje).toMatch(/Crecimiento y Escala/);
-    tablas.publicaciones_organicas.push({ id: "pieza-ar", user_id: "arranque", estado: "borrador", tema: "t", receta_organica: "consejos_numerados", semana: "2026-11-23", programada_para: futuro(3), guion: GUION_B, control_calidad: null });
+    tablas.publicaciones_organicas.push({ id: "pieza-ar", user_id: "arranque", estado: "borrador", tema: "t", receta_organica: "consejos_numerados", semana: SEMANA_ACTUAL, programada_para: futuro(3), guion: GUION_B, control_calidad: null });
     como("ar@cliente.com");
     expect((await rutaLista.GET(json("/api/contenido", "GET"))).status).toBe(200);
     expect((await rutaPieza.GET(json("/api/contenido/pieza-ar", "GET"), ctx("pieza-ar"))).status).toBe(200);

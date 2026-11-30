@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { escenarioDeNarracion } from "./validarPlan";
 import { PantallaChat, PantallaFeed, PantallaPublicacion } from "./escenas/Pantallas";
 import { recursosSinGenerar } from "../imagenesGeneradas";
-import { piezasDeEscenario } from "../kit/fotosEscenario";
+import { piezasDeEscenario, claveFotoPrincipal } from "../kit/fotosEscenario";
 import type { PropsEscena } from "./escenas/tipos";
 
 const base: PropsEscena = {
@@ -27,9 +27,19 @@ describe("escenario de la historia", () => {
     expect(escenarioDeNarracion([{ narracion: "Pagas anuncios y nadie te compra." }])).toBeUndefined();
   });
 
-  it("ropa: fotos ilustradas (perchero y alguien luciendo la ropa); sin rubro, ninguna", () => {
+  it("siempre hay foto del producto dibujada con el kit: ropa (perchero y modelo), pastelería (tortas) o producto genérico de la marca (nunca la foto de prueba)", () => {
     expect(piezasDeEscenario("ropa").map((p) => p.clave)).toEqual(["foto:prendas", "foto:modelo"]);
-    expect(piezasDeEscenario(undefined)).toEqual([]);
+    expect(piezasDeEscenario("pasteleria").map((p) => p.clave)).toEqual(["foto:tortas"]);
+    const generico = piezasDeEscenario(undefined, "#C0392B");
+    expect(generico.map((p) => p.clave)).toEqual(["foto:producto"]);
+    expect(generico[0].parte.svg).toContain("#C0392B");
+    expect(claveFotoPrincipal("pasteleria")).toBe("foto:tortas");
+    expect(claveFotoPrincipal(undefined)).toBe("foto:producto");
+  });
+
+  it("el rubro sale de la narración: tortas y pasteles = pastelería", () => {
+    expect(escenarioDeNarracion([{ narracion: "En la vitrina quedan ocho tortas" }])?.rubro).toBe("pasteleria");
+    expect(escenarioDeNarracion([{ narracion: "Vendes cremas naturales" }])?.rubro).toBeUndefined();
   });
 
   it("el chat de una tienda de ropa pregunta por la talla; sin rubro, los mensajes de siempre", () => {

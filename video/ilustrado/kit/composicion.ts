@@ -66,7 +66,7 @@ export function hashTexto(s: string): number {
   return h >>> 0;
 }
 const elegir = <T>(xs: readonly T[], h: number, salto = 0): T => xs[(h + salto) % xs.length];
-const PEINADOS_POR_TIPO: Record<TipoPersonaje, Peinado[]> = {
+export const PEINADOS_POR_TIPO: Record<TipoPersonaje, Peinado[]> = {
   profesora: ["mono", "largo", "corto", "rizado"],
   nino: ["corto", "rizado"],
   nina: ["colitas", "largo", "rizado", "mono"],

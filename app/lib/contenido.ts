@@ -390,6 +390,9 @@ export const CrearPiezaManualSchema = z
     media_ids: z.array(z.uuid()).max(3).optional(),
     // "Tu idea para el video": un tema corto o la idea completa del usuario.
     tema: z.string().trim().max(LIMITE_IDEA).optional().nullable(),
+    // "Mis personajes" (solo cuentas del reel ilustrado): quién actúa.
+    protagonista_id: z.uuid().optional().nullable(),
+    secundarios_ids: z.array(z.uuid()).max(2).optional(),
   })
   .superRefine((v, ctx) => {
     if (RECETAS_QUE_EXIGEN_MEDIA.includes(v.receta_organica) && (v.media_ids?.length ?? 0) === 0) {

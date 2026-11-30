@@ -21,7 +21,7 @@ import { precargarImagenes, urlsImagenesFijas } from "./imagenesFijas";
 import { generarRecursos, tarjetaDeMarca, type RecursosGenerados } from "./imagenesGeneradas";
 import { aUrlLocal } from "./recursosLocales";
 import { piezasDeComposicion, rasterizarPiezas, type ImagenesKit } from "./kit/piezas";
-import { CLAVE_FOTO, piezasDeEscenario } from "./kit/fotosEscenario";
+import { claveFotoPrincipal, piezasDeEscenario } from "./kit/fotosEscenario";
 import { CapaIlustracionIA, opacidadIA, tramosIA } from "./CapaIlustracionIA";
 
 export type PropsReelIlustrado = {
@@ -29,7 +29,10 @@ export type PropsReelIlustrado = {
   plan: PlanIlustrado;
   vozUrl: string | null;
   // Por defecto la foto de cerámica de public/demo-organico.
-  fotoUrl?: string;
+  // null = sin foto apta: se dibuja el producto con el kit. Explícito (no
+  // undefined) para que ninguna prop por defecto (la foto de prueba de
+  // Root.tsx) se cuele al serializar las props.
+  fotoUrl?: string | null;
   tema: TemaGuion;
   marca: MarcaIlustrada;
   // Música de fondo con ducking bajo la voz (como ReelAutomatico).
@@ -74,8 +77,11 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
       const tarjeta = () => tarjetaDeMarca(marca.colorMarca, marca.colorSecundario, marca.inicial);
       // Rubro conocido por la narración (ropa): fotos ilustradas del kit (la
       // ropa en el perchero y alguien luciéndola), en vez de la tarjeta.
-      const fotosRubro = await rasterizarPiezas(piezasDeEscenario(plan.escenario?.rubro));
-      const fotoLocal = (foto ? await aUrlLocal(foto) : null) || fotosRubro[CLAVE_FOTO.modelo]?.url || (await tarjeta()) || FOTO_POR_DEFECTO();
+      // Foto del producto: la apta del álbum o, si no hay, el producto de la
+      // historia dibujado con el kit (prendas, tortas o producto genérico de
+      // la marca). La foto de prueba solo si todo lo demás falla.
+      const fotosRubro = await rasterizarPiezas(piezasDeEscenario(plan.escenario?.rubro, marca.colorMarca));
+      const fotoLocal = (foto ? await aUrlLocal(foto) : null) || fotosRubro[claveFotoPrincipal(plan.escenario?.rubro)]?.url || (await tarjeta()) || FOTO_POR_DEFECTO();
       const generados = await generarRecursos(fotoLocal, paleta.luz);
       // Kit de escenas: cada parte de personajes, fondos y objetos a PNG, una vez.
       const piezas = (plan.composiciones ?? []).flatMap((c) => {

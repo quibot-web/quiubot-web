@@ -47,3 +47,14 @@ describe("guion con plan ilustrado", () => {
     expect(GuionSchema.shape.ilustrado.safeParse({ frases: [{ escena_id: "e1", acciones: [{ escena: "feed", accion: "desliza", palabra: 0, precio: "$9.900" }] }] }).success).toBe(false);
   });
 });
+
+describe("sin foto apta, nunca la foto de prueba", () => {
+  it("fotoUrl va en null (explícito) para que ninguna prop por defecto se cuele al serializar", async () => {
+    const { propsReelIlustradoDesdeGuion } = await import("./desdeGuion");
+    const { PLAN_PROTOTIPO } = await import("./planPrototipo");
+    const g = { escenas: [], tiemposRender: [], palabrasPorEscena: [], segmentosAudio: [], vozUrl: null, tema: { color_primario: "#000", color_secundario: "#fff", fuente: "moderna", logo_url: null, nombre_marca: "X" }, musica: { pista_id: null, volumen: 0.3 }, ilustrado: PLAN_PROTOTIPO } as never;
+    const props = propsReelIlustradoDesdeGuion(g, undefined, null)!;
+    expect(props.fotoUrl).toBeNull();
+    expect(JSON.parse(JSON.stringify(props)).fotoUrl).toBeNull();
+  });
+});

@@ -1,6 +1,8 @@
 "use client";
 
 import CampoIdea from "./CampoIdea";
+import MisPersonajes, { type PersonajeMarcaUI } from "./MisPersonajes";
+import SelectorElenco from "./SelectorElenco";
 import { pareceHistoria } from "@/app/lib/historiaNarrada";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -107,6 +109,9 @@ export default function ContenidoPage() {
   const [avisoPlan, setAvisoPlan] = useState<{ codigo: string; mensaje: string } | null>(null);
   // Cuentas con el reel ilustrado: además pueden elegir "Historia narrada".
   const [reelIlustrado, setReelIlustrado] = useState(false);
+  // "Mis personajes" (solo cuentas del reel ilustrado).
+  const [personajes, setPersonajes] = useState<PersonajeMarcaUI[]>([]);
+  const [motivoPersonajes, setMotivoPersonajes] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>("semana");
   const [semana, setSemana] = useState<string>(() => lunesDeLaSemana(hoyBogota()));
   const [mes, setMes] = useState<string>(() => hoyBogota().slice(0, 7));
@@ -160,6 +165,15 @@ export default function ContenidoPage() {
         }
         if (!accesoData.puedeCrear && accesoData.motivo) setAvisoPlan(accesoData.motivo);
         setReelIlustrado(accesoData.reelIlustrado === true);
+        if (accesoData.reelIlustrado === true) {
+          fetch("/api/personajes")
+            .then((r) => r.json())
+            .then((d) => {
+              setPersonajes(Array.isArray(d.personajes) ? d.personajes : []);
+              setMotivoPersonajes(d.disponible === false ? d.motivo ?? null : null);
+            })
+            .catch(() => {});
+        }
         fetch("/api/marca-adn")
           .then((r) => r.json())
           .then((d) => setAdnMarca(d.adn_marca ?? null))
@@ -344,6 +358,7 @@ export default function ContenidoPage() {
           </p>
         )}
 
+        {!avisoPlan && reelIlustrado && <MisPersonajes personajes={personajes} onCambio={setPersonajes} motivo={motivoPersonajes} />}
         {!avisoPlan && <ColaDeRender piezasAprobadas={piezas.filter((p) => p.estado === "aprobada")} onPiezaLista={refrescar} />}
 
         {esMobile ? (
@@ -438,6 +453,7 @@ export default function ContenidoPage() {
         <FormularioAgregarReel
           fechaInicial={fechaFormulario}
           conHistoria={reelIlustrado}
+          personajes={personajes}
           onCerrar={() => setMostrarFormulario(false)}
           onCreado={() => {
             setMostrarFormulario(false);
@@ -664,8 +680,10 @@ function TarjetaPieza({
   );
 }
 
-function FormularioAgregarReel({ fechaInicial, conHistoria, onCerrar, onCreado }: { fechaInicial: string; conHistoria: boolean; onCerrar: () => void; onCreado: () => void }) {
+function FormularioAgregarReel({ fechaInicial, conHistoria, personajes, onCerrar, onCreado }: { fechaInicial: string; conHistoria: boolean; personajes: PersonajeMarcaUI[]; onCerrar: () => void; onCreado: () => void }) {
   const [receta, setReceta] = useState<RecetaOrganicaId>(RECETAS_ORGANICAS_INFO[0].id);
+  const [protagonista, setProtagonista] = useState<string | null>(null);
+  const [secundarios, setSecundarios] = useState<string[]>([]);
   const [fecha, setFecha] = useState(fechaInicial);
   const [hora, setHora] = useState("12:00");
   const [productoValor, setProductoValor] = useState<ValorSelectorProducto>(valorVacioSelectorProducto());
@@ -749,6 +767,7 @@ function FormularioAgregarReel({ fechaInicial, conHistoria, onCerrar, onCreado }
           producto_id: productoId,
           media_ids: piezasElegidas.map((p) => p.id).filter((id): id is string => !!id),
           tema: tema.trim() || null,
+          ...(conHistoria && protagonista ? { protagonista_id: protagonista, secundarios_ids: secundarios } : {}),
         }),
       });
       const data = await res.json();
@@ -816,6 +835,7 @@ function FormularioAgregarReel({ fechaInicial, conHistoria, onCerrar, onCreado }
             </button>
           </div>
         )}
+        {conHistoria && <SelectorElenco personajes={personajes} protagonista={protagonista} secundarios={secundarios} onCambio={(p, sec) => { setProtagonista(p); setSecundarios(sec); }} />}
 
         <label style={etiquetaCampo}>Producto o servicio (opcional)</label>
         <SelectorProducto valor={productoValor} onCambio={alCambiarProducto} errorGuardado={errorProducto} onValidezCambia={setProductoValido} />

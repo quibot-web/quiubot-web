@@ -41,12 +41,13 @@ describe("planTrasRegenerarVoz (editar una narración)", () => {
 
   it("si el texto nuevo tiene menos palabras y el plan ya no calza, se vuelve a pedir", async () => {
     const corta = [ESCENAS[0], { id: "e2", narracion: "Y se te va una moneda" }];
-    const nuevo = { frases: [VALIDO.frases[0], { escena_id: "e2", acciones: [{ escena: "billetera", accion: "sale_moneda", palabra: 4 }] }] };
+    // Solo kit: la moneda que se va se cuenta con la dueña en su tienda.
+    const nuevo = { composiciones: [{ id: "k_tienda", fondo: "tienda", personajes: [{ id: "prota", tipo: "emprendedora", posicion: "centro", pose: "parado", expresion: "normal" }], objetos: [] }], frases: [VALIDO.frases[0], { escena_id: "e2", acciones: [{ escena: "k_tienda", accion: "prota.triste", palabra: 4 }] }] };
     const llamar = vi.fn().mockResolvedValue(JSON.stringify(nuevo));
     const r = await planTrasRegenerarVoz({ escenas: corta, ilustrado: VALIDO as never, palabrasPorEscena: tiempos([7, 5]) }, { activo: true, llamarIA: llamar });
     expect(r.estado).toBe("replanificado");
     const e2 = (r.guion.ilustrado as { frases: { acciones: { accion: string; palabra: number }[] }[] } | undefined)?.frases[1];
-    expect(e2?.acciones.find((a) => a.accion === "sale_moneda")?.palabra).toBe(4);
+    expect(e2?.acciones.find((a) => a.accion === "prota.triste")?.palabra).toBe(4);
   });
 
   it("si no calza y la cuenta ya no está en la lista, o la IA no logra un plan válido: vuelve a su estilo (sin 'ilustrado')", async () => {
@@ -116,5 +117,29 @@ describe("generarPlanIlustrado con variedad entre reels", () => {
       expect(r.plan.variedad!.paleta).not.toBe("calida");
       expect(r.plan.variedad!.camara).not.toBe("acercar");
     }
+  });
+});
+
+describe("solo kit con elenco (Mis personajes)", () => {
+  const DANIELA = { nombre: "Daniela", tipo: "emprendedora", piel: "triguena", pelo: "castano", peinado: "rizado", ropa: "amarillo", ropa2: "azul", accesorio: "ninguno" } as const;
+  const corta = [ESCENAS[0], { id: "e2", narracion: "Y se te va una moneda" }];
+  const plan = { composiciones: [{ id: "k_tienda", fondo: "tienda", personajes: [{ id: "prota", tipo: "emprendedora", posicion: "centro", pose: "parado", expresion: "normal" }], objetos: [] }], frases: [VALIDO.frases[0], { escena_id: "e2", acciones: [{ escena: "k_tienda", accion: "prota.triste", palabra: 4 }] }] };
+  const rasgos = (p: { composiciones?: { personajes: { id: string; piel?: string; pelo?: string; ropa?: string }[] }[] }) => p.composiciones![0].personajes.find((x) => x.id === "prota")!;
+
+  it("con la ficha elegida: 'prota' sale con esos rasgos y el elenco queda en el plan", async () => {
+    const r = await generarPlanIlustrado(corta, vi.fn().mockResolvedValue(JSON.stringify(plan)), 3, { conKit: true, soloKit: true, elenco: { prota: DANIELA } });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(rasgos(r.plan)).toMatchObject({ piel: "triguena", pelo: "castano", ropa: "amarillo" });
+    expect(r.plan.elenco?.prota.nombre).toBe("Daniela");
+  });
+
+  it("sin ficha: un protagonista nuevo distinto a los de reels anteriores", async () => {
+    const r = await generarPlanIlustrado(corta, vi.fn().mockResolvedValue(JSON.stringify(plan)), 3, { conKit: true, soloKit: true, historialFichas: [DANIELA] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const p = rasgos(r.plan);
+    expect([p.piel, p.pelo, p.ropa].filter((v, i) => v !== [DANIELA.piel, DANIELA.pelo, DANIELA.ropa][i]).length).toBeGreaterThanOrEqual(2);
+    expect(r.plan.elenco?.prota.tipo).toBe("emprendedora");
   });
 });

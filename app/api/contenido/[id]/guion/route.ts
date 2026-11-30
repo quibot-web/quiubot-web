@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { elencoDeIds, elencoIdsDePieza, registrarFaltantes } from "@/app/lib/personajesKit";
+import { ElencoSchema, fichasDeHistorial, type Elenco, type FichaKit } from "@/video/ilustrado/kit/elenco";
+import type { PlanIlustrado } from "@/video/ilustrado/motor/plan";
 import { supabaseAdmin } from "@/lib/supabase";
 import { desencriptarSiHaceFalta } from "@/lib/crypto";
 import { verificarLimite } from "@/lib/rateLimit";
@@ -363,7 +366,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // Si la consulta falla, se genera igual (sin historial).
     const { data: piezasAnteriores } = await supabaseAdmin
       .from("publicaciones_organicas")
-      .select("estilo:guion->estilo->>id, ilustrado:guion->ilustrado")
+      .select("id, estilo:guion->estilo->>id, ilustrado:guion->ilustrado")
       .eq("user_id", usuario.id)
       .neq("id", id)
       .neq("estado", "cancelada")
@@ -373,6 +376,28 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // Variedad entre reels ilustrados (visuales-v2): la huella de cada plan
     // guardado en el guion (sin columnas nuevas).
     const historialVisual = huellasDePiezas(piezasAnteriores ?? []);
+    // "Mis personajes" (solo cuentas del reel ilustrado): el elenco elegido
+    // para esta pieza; si no eligió y continúa a otro episodio, el mismo
+    // elenco de ese episodio. Sin elenco, la IA arma un protagonista
+    // distinto a los de reels anteriores que NO son de la misma serie.
+    let elenco: Elenco | null = null;
+    let historialFichas: FichaKit[] = [];
+    if (reelIlustradoActivo(emailBusqueda)) {
+      const ids = await elencoIdsDePieza(usuario.id, id);
+      elenco = ids ? await elencoDeIds(usuario.id, ids.protagonista_id, ids.secundarios_ids).catch(() => null) : null;
+      const serie = new Set<string>();
+      let anteriorEp = (pieza as { continua_de_id?: string | null }).continua_de_id ?? null;
+      for (let k = 0; anteriorEp && k < 10; k++) {
+        serie.add(anteriorEp);
+        const { data: ep } = await supabaseAdmin.from("publicaciones_organicas").select("continua_de_id, elenco:guion->ilustrado->elenco").eq("id", anteriorEp).eq("user_id", usuario.id).maybeSingle();
+        if (!elenco && k === 0) {
+          const heredado = ElencoSchema.safeParse(ep?.elenco);
+          if (heredado.success) elenco = heredado.data;
+        }
+        anteriorEp = (ep?.continua_de_id as string | null) ?? null;
+      }
+      historialFichas = fichasDeHistorial((piezasAnteriores ?? []).filter((p) => !serie.has((p as { id: string }).id)).map((p) => (p as { ilustrado?: PlanIlustrado | null }).ilustrado ?? null));
+    }
     const recetaConAudio = recetaParaPromptConAudio(entrada);
 
     // Historia narrada (visuales-v2): solo cuentas del reel ilustrado; sigue
@@ -408,6 +433,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         historialEstilos,
         conPlanIlustrado: reelIlustradoActivo(emailBusqueda),
         historialVisual,
+        elenco,
+        historialFichas,
       });
 
       if (!resultado.ok) {
@@ -421,6 +448,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         });
         return NextResponse.json({ error: resultado.error, resumenErrores: resultado.resumenErrores, propuestaSerie: resultado.propuestaSerie }, { status: resultado.status });
       }
+
+      // Lo que la historia nombra y el kit no tiene (para próximas tandas).
+      await registrarFaltantes(usuario.id, id, resultado.guion.ilustrado, resultado.guion.escenas.map((e) => ({ id: e.id, narracion: e.narracion ?? "" })));
 
       // Plan ilustrado que no salió válido: la pieza sigue con su estilo,
       // pero queda registrado para revisar por qué.

@@ -4,6 +4,7 @@ import { erroresDatosDelGuion } from "./datosReales";
 import { ajustarConVozReal, generarPlanIlustrado } from "./generarPlanIlustrado";
 import type { PlanIlustrado } from "@/video/ilustrado/motor/plan";
 import type { HuellaVisual } from "@/video/ilustrado/kit/variedad";
+import type { Elenco, FichaKit } from "@/video/ilustrado/kit/elenco";
 import { asignarEstilo, elegirEstilo, estilosDisponibles, idsFotosSinTexto } from "@/video/estilos/estilos";
 import { GuionSchema, idsDeMediaUsados, type Guion, type RecetaOrganicaId } from "@/video/guion.schema";
 import type { TemaGuion } from "@/video/tema";
@@ -112,6 +113,11 @@ export type ParametrosGenerarGuionConVoz = {
   // Huellas visuales de los últimos reels ilustrados de la cuenta (la más
   // reciente primero): variedad entre reels (visuales-v2).
   historialVisual?: HuellaVisual[];
+  // "Mis personajes": el protagonista (y secundarios) elegido para el reel
+  // o heredado del episodio anterior; sin elenco, la IA arma uno distinto a
+  // los de historialFichas (reels de otras series).
+  elenco?: Elenco | null;
+  historialFichas?: FichaKit[];
   // Inyectable para pruebas; por defecto la misma IA del guion.
   llamarIAPlan?: (prompt: string) => Promise<string>;
 };
@@ -397,7 +403,7 @@ export async function generarGuionConVoz(params: ParametrosGenerarGuionConVoz): 
     const llamar = params.llamarIAPlan ?? ((prompt: string) => llamarOpenAI(params.apiKeyUsuario, prompt));
     // Con el kit de escenas (visuales-v2): conPlanIlustrado ya es solo
     // para las cuentas de REELS_ILUSTRADOS_EMAILS.
-    const r = await generarPlanIlustrado(narraciones, llamar, 3, { conKit: true, historial: params.historialVisual ?? [] });
+    const r = await generarPlanIlustrado(narraciones, llamar, 3, { conKit: true, soloKit: true, elenco: params.elenco ?? null, historialFichas: params.historialFichas ?? [], historial: params.historialVisual ?? [] });
     if (r.ok) {
       plan = r.plan;
       estadoPlan = { estado: "generado", intentos: r.intentos, ajustes: r.ajustes, historial: r.historial };

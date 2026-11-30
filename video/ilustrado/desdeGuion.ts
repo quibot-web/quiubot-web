@@ -41,7 +41,7 @@ export function propsReelIlustradoDesdeGuion(guion: Guion, medios: MediosResuelt
     tiempos: { tiemposRender: guion.tiemposRender, palabrasPorEscena: guion.palabrasPorEscena, segmentosAudio: guion.segmentosAudio },
     plan: guion.ilustrado,
     vozUrl: guion.vozUrl ?? null,
-    fotoUrl: fotoParaReelIlustrado(guion, medios),
+    fotoUrl: fotoParaReelIlustrado(guion, medios) ?? null,
     tema: guion.tema,
     marca: marcaDesdeTema(guion.tema),
     pistaMusicaUrl,

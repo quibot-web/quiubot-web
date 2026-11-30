@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { elencoIdsDePieza } from "@/app/lib/personajesKit";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase";
 import { accesoContenido } from "@/app/lib/accesoContenido";
@@ -57,6 +58,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     .eq("estado", "borrador");
   if (errorPrimera) return NextResponse.json({ error: "No se pudo actualizar la parte 1." }, { status: 503 });
 
+  // "Mis personajes": el elenco elegido para la parte 1 sigue en las demás.
+  const elencoHeredado = await elencoIdsDePieza(usuario.id, id);
   // Partes 2 y 3: piezas nuevas, cada una continúa a la anterior.
   const creadas: PublicacionOrganica[] = [];
   let anterior = id;
@@ -77,6 +80,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         estado: "borrador",
         semana,
         continua_de_id: anterior,
+        // "Mis personajes": cada parte sigue con el mismo elenco (solo si la
+        // pieza lo tiene; así no se escribe nada si el SQL no se ha corrido).
+        ...(elencoHeredado ?? {}),
       })
       .select("*")
       .single();
