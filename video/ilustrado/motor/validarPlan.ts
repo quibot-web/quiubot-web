@@ -9,7 +9,7 @@
 // explicación de la IA cuando el concepto no está en el catálogo.
 import { z } from "zod";
 import { CATALOGO, ESCENAS_SOLO_CODIGO, ICONOS_OPCION, ID_ESCENAS, MICRO, definicionAccion } from "./catalogo";
-import { problemasDelPlan, type EscenarioPlan, type PlanIlustrado } from "./plan";
+import { problemasDelPlan, type EscenarioPlan, type PlanIlustrado, MOVIMIENTOS_CAMARA_IA } from "./plan";
 import { caminantesDePlan, crearRegistro, type Registro } from "./registro";
 import { ComposicionKitSchema } from "../kit/catalogoKit";
 import { problemasVariedad, VariedadSchema, type HuellaVisual } from "../kit/variedad";
@@ -48,6 +48,10 @@ export const PlanIlustradoSchema = z
           .strict()
       )
       .min(1),
+    // Ilustraciones por escena con IA (las pone el código, después).
+    ilustracionesIA: z
+      .array(z.object({ escena_id: z.string(), url: z.string().url(), camara: z.enum(MOVIMIENTOS_CAMARA_IA), descripcion: z.string().max(700).optional(), frase: z.string().max(600).optional() }).strict())
+      .optional(),
     // Kit de escenas (visuales-v2): lugares con personajes y objetos.
     composiciones: z.array(ComposicionKitSchema).max(4).optional(),
     // Variedad entre reels (la pone el código, no la IA).

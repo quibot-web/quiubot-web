@@ -22,6 +22,7 @@ import { generarRecursos, tarjetaDeMarca, type RecursosGenerados } from "./image
 import { aUrlLocal } from "./recursosLocales";
 import { piezasDeComposicion, rasterizarPiezas, type ImagenesKit } from "./kit/piezas";
 import { CLAVE_FOTO, piezasDeEscenario } from "./kit/fotosEscenario";
+import { CapaIlustracionIA, opacidadIA, tramosIA } from "./CapaIlustracionIA";
 
 export type PropsReelIlustrado = {
   tiempos: TiemposIlustrado;
@@ -62,7 +63,7 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
   // cuadro 0 sale completo (nunca el celular en blanco).
   const { delayRender, continueRender } = useDelayRender();
   const [espera] = useState(() => delayRender("Precargando imágenes del reel ilustrado"));
-  const [listo, setListo] = useState<{ recursos: RecursosGenerados; foto: string; kit: ImagenesKit } | null>(null);
+  const [listo, setListo] = useState<{ recursos: RecursosGenerados; foto: string; kit: ImagenesKit; ia: Record<string, string> } | null>(null);
   useEffect(() => {
     let vigente = true;
     (async () => {
@@ -82,19 +83,30 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
         return cu ? piezasDeComposicion(cu) : [];
       });
       const kit = { ...(piezas.length ? await rasterizarPiezas(piezas) : {}), ...fotosRubro };
-      await precargarImagenes([...urlsImagenesFijas(), fotoLocal, generados.fotoApagada, generados.fotoClara, generados.brilloLuz, ...Object.values(kit).map((k) => k.url)].filter(Boolean));
-      if (vigente) setListo({ recursos: generados, foto: fotoLocal, kit });
+      // Ilustraciones IA: a blob: local (CORS) y precargadas. Una que no
+      // carga queda fuera y esa frase se ve con el kit.
+      const ia: Record<string, string> = {};
+      await Promise.all((plan.ilustracionesIA ?? []).map(async (il) => {
+        const local = await aUrlLocal(il.url);
+        if (local) ia[il.escena_id] = local;
+      }));
+      await precargarImagenes([...urlsImagenesFijas(), fotoLocal, generados.fotoApagada, generados.fotoClara, generados.brilloLuz, ...Object.values(kit).map((k) => k.url), ...Object.values(ia)].filter(Boolean));
+      if (vigente) setListo({ recursos: generados, foto: fotoLocal, kit, ia });
     })();
     return () => {
       vigente = false;
     };
-  }, [foto, paleta.luz, marca.colorMarca, marca.colorSecundario, marca.inicial, plan.composiciones, plan.escenario?.rubro, reel.registro]);
+  }, [foto, paleta.luz, marca.colorMarca, marca.colorSecundario, marca.inicial, plan.composiciones, plan.escenario?.rubro, plan.ilustracionesIA, reel.registro]);
+  const tramos = useMemo(() => (listo ? tramosIA(plan.ilustracionesIA, reel.linea, listo.ia) : []), [listo, plan.ilustracionesIA, reel.linea]);
+  // Mientras la ilustración tapa todo, el mundo del kit no se dibuja.
+  const tapaTodo = opacidadIA(tramos, frame) >= 1;
   useEffect(() => {
     if (listo) continueRender(espera);
   }, [listo, espera, continueRender]);
   return (
     <AbsoluteFill style={{ fontFamily: familiaDeFuente(tema.fuente), background: paleta.fondoProfundo, overflow: "hidden" }}>
-      {listo && <MundoIlustrado frame={frame} fps={fps} reel={reel} paleta={paleta} tema={tema} marca={marca} fotoUrl={listo.foto} recursos={listo.recursos} imagenesKit={listo.kit} />}
+      {listo && !tapaTodo && <MundoIlustrado frame={frame} fps={fps} reel={reel} paleta={paleta} tema={tema} marca={marca} fotoUrl={listo.foto} recursos={listo.recursos} imagenesKit={listo.kit} />}
+      {listo && <CapaIlustracionIA tramos={tramos} frame={frame} fps={fps} />}
       <Subtitulo linea={reel.linea} frame={frame} luz={paleta.luz} etiqueta={serie ? textoSerie(serie) : null} />
       {pistaMusicaUrl && reel.linea.palabras.length > 0 && (
         <CapaMusicaConDucking

@@ -30,7 +30,12 @@ export function momentosControlIlustrado(tiempos: TiemposIlustrado, plan: PlanIl
   // la escena en cámara y la última acción de ESA escena (staging, pieza
   // 67d87ce8: se usaba la última acción del plan aunque fuera de otra
   // pantalla, y se esperaba un perfil donde se veía el feed).
+  const ilustraciones = new Map((plan.ilustracionesIA ?? []).map((il) => [il.escena_id, il]));
   const queSeVe = (cuadro: number) => {
+    // Frase con ilustración IA: se ve esa imagen a pantalla completa.
+    const frase = [...reel.linea.escenas].reverse().find((e) => cuadro >= e.desde);
+    const il = frase ? ilustraciones.get(frase.id) : undefined;
+    if (il) return `una ilustración a pantalla completa: ${il.descripcion ?? "la escena que narra la voz"}`;
     const escena = escenaEnCamara(reel, cuadro);
     if (!escena) return "la escena del reel";
     const accion = [...reel.disparos].reverse().find((d) => d.escena === escena && d.cuadro <= cuadro && d.accion !== MICRO);

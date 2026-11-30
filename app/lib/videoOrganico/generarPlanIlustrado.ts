@@ -1,4 +1,5 @@
 import { frasesDelCartel } from "@/app/lib/historiaNarrada";
+import { conIlustracionesVigentes } from "@/video/ilustrado/motor/plan";
 // Reel ilustrado, fase 2: la IA escribe el plan (escena + acción +
 // palabra por frase) sobre una narración ya validada. Hasta 3 intentos,
 // cada reintento con los problemas del anterior. Si no sale válido, el
@@ -78,12 +79,14 @@ export async function planTrasRegenerarVoz<G extends { escenas: { id: string; na
   const historia = preguntaEn > 0 ? narraciones.slice(0, preguntaEn) : narraciones;
   const conCartel = (plan: PlanIlustrado): PlanIlustrado => (preguntaEn > 0 && cartel ? { ...plan, frases: [...plan.frases.slice(0, preguntaEn), ...frasesDelCartel(narraciones, preguntaEn)], opciones: cartel } : plan);
   const soloHistoria = (plan: PlanIlustrado): PlanIlustrado => (preguntaEn > 0 ? { ...plan, frases: plan.frases.slice(0, preguntaEn), opciones: undefined } : plan);
-  const ajustar = (plan: PlanIlustrado) => (guion.palabrasPorEscena ? ajustarConVozReal(conCartel(plan), guion.palabrasPorEscena).plan : conCartel(plan));
+  // Las ilustraciones IA de frases cuyo texto cambió se descartan.
+  const ajustar = (plan: PlanIlustrado) => conIlustracionesVigentes(guion.palabrasPorEscena ? ajustarConVozReal(conCartel(plan), guion.palabrasPorEscena).plan : conCartel(plan), narraciones);
   if (guion.ilustrado && validarPlanIlustrado(soloHistoria(guion.ilustrado), historia).length === 0) return { guion: { ...guion, ilustrado: ajustar(guion.ilustrado) }, estado: "se_mantiene" };
   if (opciones.activo) {
     const r = await generarPlanIlustrado(historia, opciones.llamarIA, 3, { conKit: true });
     // Se conserva la variedad que ya tenía la pieza (pared, paleta, cámara).
-    if (r.ok) return { guion: { ...guion, ilustrado: ajustar({ ...r.plan, ...(guion.ilustrado?.variedad ? { variedad: guion.ilustrado.variedad } : {}), ...(escenarioDeNarracion(narraciones) ? { escenario: escenarioDeNarracion(narraciones) } : {}) }) }, estado: "replanificado" };
+    // Plan nuevo: se conservan las ilustraciones de las frases sin cambios.
+    if (r.ok) return { guion: { ...guion, ilustrado: ajustar({ ...r.plan, ...(guion.ilustrado?.ilustracionesIA ? { ilustracionesIA: guion.ilustrado.ilustracionesIA } : {}), ...(guion.ilustrado?.variedad ? { variedad: guion.ilustrado.variedad } : {}), ...(escenarioDeNarracion(narraciones) ? { escenario: escenarioDeNarracion(narraciones) } : {}) }) }, estado: "replanificado" };
   }
   const sinPlan = { ...guion };
   delete sinPlan.ilustrado;

@@ -415,6 +415,8 @@ export const GuionSchema = z
     // Solo cuentas de REELS_ILUSTRADOS_EMAILS; sin él, el reel usa
     // "estilo" (respaldo). Estricto: ningún campo de texto en pantalla.
     ilustrado: PlanIlustradoSchema.optional(),
+    // Costo REAL de las ilustraciones IA de este reel (de la API, en USD).
+    costoIlustracionesIA: z.object({ imagenesUsd: z.number(), fichasUsd: z.number(), qcUsd: z.number(), totalUsd: z.number() }).strict().optional(),
     // Parte de una serie (24 nov 2026): el reel muestra "Parte k de N" al inicio.
     serie: z.object({ parte: z.number().int().min(1).max(3), total: z.number().int().min(2).max(3) }).strict().optional(),
   })

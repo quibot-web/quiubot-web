@@ -20,7 +20,23 @@ export type FrasePlan = { escena_id: string; acciones: AccionPlan[]; metafora?: 
 // si se habla de mensajes): cambia las fotos ilustradas, el botón del
 // anuncio y los mensajes del chat. Nunca lo escribe la IA.
 export type EscenarioPlan = { rubro?: "ropa"; mensajes?: boolean };
-export type PlanIlustrado = { frases: FrasePlan[]; composiciones?: ComposicionKit[]; variedad?: Variedad; opciones?: OpcionesCartel; escenario?: EscenarioPlan };
+// Ilustraciones por escena generadas con IA (fase 1, 30 nov 2026): una
+// imagen por frase, a pantalla completa ENCIMA del mundo del kit mientras
+// dura esa frase. Si una frase no tiene ilustración, se ve el kit de
+// siempre (respaldo automático). Las pone el código, nunca el plan de la IA.
+export const MOVIMIENTOS_CAMARA_IA = ["acercar", "alejar", "paneo_izquierda", "paneo_derecha", "subir", "quieta"] as const;
+export type MovimientoCamaraIA = (typeof MOVIMIENTOS_CAMARA_IA)[number];
+// frase: el texto que ilustró; si la narración cambia, la ilustración se
+// descarta (ver conIlustracionesVigentes) y esa frase vuelve al kit.
+export type IlustracionIA = { escena_id: string; url: string; camara: MovimientoCamaraIA; descripcion?: string; frase?: string };
+
+export function conIlustracionesVigentes(plan: PlanIlustrado, narraciones: { id: string; narracion: string }[]): PlanIlustrado {
+  if (!plan.ilustracionesIA?.length) return plan;
+  const texto = Object.fromEntries(narraciones.map((n) => [n.id, n.narracion.trim()]));
+  const vigentes = plan.ilustracionesIA.filter((il) => il.frase === undefined || il.frase.trim() === texto[il.escena_id]);
+  return { ...plan, ilustracionesIA: vigentes };
+}
+export type PlanIlustrado = { frases: FrasePlan[]; composiciones?: ComposicionKit[]; variedad?: Variedad; opciones?: OpcionesCartel; escenario?: EscenarioPlan; ilustracionesIA?: IlustracionIA[] };
 
 // Una acción ya con su cuadro global.
 export type Disparo = AccionPlan & { cuadro: number; frase: string; inicioFrase: number };
