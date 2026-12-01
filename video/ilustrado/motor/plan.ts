@@ -2,6 +2,7 @@
 // qué acciones de qué escenas del catálogo dispara cada palabra. Puro.
 // En la fase 2 lo escribe la IA (con validación); en la fase 1 lo usa el
 // prototipo como dato fijo.
+import type { Emocion } from "../efectos/emociones";
 import type { Variedad } from "../kit/variedad";
 import type { Elenco } from "../kit/elenco";
 import type { LineaDeTiempo } from "../tiempoIlustrado";
@@ -13,7 +14,9 @@ import { crearRegistro, type Registro } from "./registro";
 // composición del kit ("k_..."). En el kit, accion = "elemento.verbo" y
 // objetivo (opcional) = otro elemento al que apunta (ej. lo que señala).
 export type AccionPlan = { escena: string; accion: string; palabra: number; objetivo?: string };
-export type FrasePlan = { escena_id: string; acciones: AccionPlan[]; metafora?: string };
+// emocion: la marca la IA por frase (lista cerrada, efectos/emociones.ts); sin
+// marca, "neutra". El código elige los efectos de imagen y sonido.
+export type FrasePlan = { escena_id: string; acciones: AccionPlan[]; metafora?: string; emocion?: Emocion };
 // variedad: pared, paleta de ropa y movimiento de cámara que eligió el
 // código para este reel (lo leen los reels siguientes de la cuenta).
 // opciones: los textos del cartel final de una historia narrada (los pone el código).

@@ -395,22 +395,9 @@ export function lucesDeNoche(fondo: Fondo): { x: number; y: number; r: number }[
   // del entorno, arriba de la isla).
   return [{ x: 600, y: 40, r: 760 }, { x: 1600, y: 40, r: 760 }];
 }
-// Capa de noche sobre todo el lugar (y su entorno): oscuro azulado, con
-// pozos de luz cálida donde hay lámparas y sombras suaves en los bordes.
-// Se rasteriza chica (es todo degradé): ESCALA_NOCHE.
+// Rectángulo de la noche de un EscenaKit suelto sin vista (la noche del
+// mundo se pinta en pantalla: nocheEnPantalla.ts).
 export const CAPA_NOCHE = { x: -700, y: -1500, ancho: 3600, alto: 4300 } as const;
-export const ESCALA_NOCHE = 0.25;
-export function svgCapaNoche(fondo: Fondo): ParteSvg {
-  const { x: ox, y: oy, ancho: w, alto: h } = CAPA_NOCHE;
-  const luces = lucesDeNoche(fondo);
-  const defs =
-    `<radialGradient id="hueco"><stop offset="0" stop-color="#000"/><stop offset="0.55" stop-color="#000" stop-opacity="0.75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="calida"><stop offset="0" stop-color="#FFD58A" stop-opacity="0.5"/><stop offset="0.6" stop-color="#FFB45E" stop-opacity="0.16"/><stop offset="1" stop-color="#FFB45E" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="centro" cx="50%" cy="62%" r="40%"><stop offset="0" stop-color="#000" stop-opacity="0.3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>` +
-    `<mask id="m"><rect x="0" y="0" width="${w}" height="${h}" fill="#FFF"/>${luces.map((l) => `<circle cx="${l.x - ox}" cy="${l.y - oy}" r="${l.r}" fill="url(#hueco)"/>`).join("")}<rect x="0" y="0" width="${w}" height="${h}" fill="url(#centro)"/></mask>`;
-  const cuerpo = `<rect x="0" y="0" width="${w}" height="${h}" fill="#141A3C" opacity="0.66" mask="url(#m)"/>${luces.map((l) => `<circle cx="${l.x - ox}" cy="${l.y - oy}" r="${l.r * 0.9}" fill="url(#calida)"/>`).join("")}`;
-  return parte(w, h, cuerpo, { x: 0, y: 0 }, defs);
-}
 
 // ---------- Estudio de grabación (tanda 4, 30 nov 2026) ----------
 // Pared lisa con una luz suave detrás, fondo de papel que baja y se curva

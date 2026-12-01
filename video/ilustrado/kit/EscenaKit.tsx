@@ -4,7 +4,8 @@
 // lo que pasa, y los objetos aparecen, destacan o vuelan al hueco de la
 // cartelera según las acciones amarradas a las palabras (d).
 /* eslint-disable @next/next/no-img-element -- dibujos del video, no páginas */
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useDelayRender } from "remotion";
 import { rampa, latido, primero } from "../motor/animacion";
 import type { DisparosEscena } from "../motor/plan";
 import { seTocan, type Rect } from "../motor/geometria";
@@ -14,6 +15,8 @@ import { AFUERA_DE_NOCHE, BOLSA, CAJA, CELULAR, HELADO, TORTA, VENTANA_COCINA_X,
 import { BILLETERA, BILLETES, CAJA_REGISTRADORA, CAPA_NOCHE, CREMA, HORNO, LABIAL, MONEDAS, POSTRE, TRIPODE } from "./dibujoTanda3";
 import { CARTELERA, DIBUJO, DULCES, SALON, VENTANA_SALON, Y_LINEAS_PISO, casillaCartelera } from "./dibujoObjetos";
 import { oscurecer, aclarar, type Cara } from "./dibujoPersonaje";
+import { LienzoNoche } from "./CapaNoche";
+import { lucesEnVista } from "./nocheEnPantalla";
 import { clave, esNoche, motivoDe, motivosCartelera, type ImagenesKit, type ImagenPieza } from "./piezas";
 import { ANGOSTO_CAMINANDO, aperturaPuerta, caminataEn, presenciaDe, rectEnPresencia } from "./presencia";
 import { PUERTAS } from "./dibujoLugares";
@@ -29,7 +32,7 @@ export type ObjetivosKit = { accion: string; cuadro: number; objetivo: string }[
 // pantalla, 1 derecha), si quien dibuja la decide (el cartel de la pregunta:
 // la protagonista mira una opción y la otra).
 export type MiradaKit = (id: string, frame: number) => number | undefined;
-export type PropsEscenaKit = { cu: ComposicionUbicada; frame: number; fps: number; d: DisparosEscena; imagenes: ImagenesKit; objetivos?: ObjetivosKit; vista?: Rect; mirada?: MiradaKit };
+export type PropsEscenaKit = { cu: ComposicionUbicada; frame: number; fps: number; d: DisparosEscena; imagenes: ImagenesKit; objetivos?: ObjetivosKit; vista?: Rect; mirada?: MiradaKit; sinNoche?: boolean };
 const MARGEN_VISTA = 260;
 
 // La pose y la expresión empiezan un poco antes de la palabra (se ve
@@ -42,9 +45,29 @@ const ATENCION = 70;
 // Entorno: cuánto continúa el lugar más allá de la isla.
 export const ENTORNO = { izquierda: 700, derecha: 700, arriba: 1500, abajo: 1300 } as const;
 
+// Cada imagen del kit retiene el cuadro hasta estar cargada y decodificada
+// (staging 1 dic 2026: una isla recién montada se capturó con la cabeza
+// de un personaje y sin su cuerpo). Ya cargada (lo normal: se precargan),
+// no espera nada.
 function Img({ img, estilo }: { img: ImagenPieza | undefined; estilo?: CSSProperties }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const { delayRender, continueRender } = useDelayRender();
+  const url = img?.url;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || (el.complete && el.naturalWidth > 0)) return;
+    const espera = delayRender("Cargando una imagen del kit", { timeoutInMilliseconds: 60_000 });
+    let listo = false;
+    const fin = () => {
+      if (listo) return;
+      listo = true;
+      continueRender(espera);
+    };
+    el.decode().then(fin, fin);
+    return fin;
+  }, [url, delayRender, continueRender]);
   if (!img) return null;
-  return <img src={img.url} alt="" decoding="sync" crossOrigin="anonymous" style={{ position: "absolute", left: 0, top: 0, width: img.ancho, height: img.alto, ...estilo }} />;
+  return <img ref={ref} src={img.url} alt="" decoding="sync" crossOrigin="anonymous" style={{ position: "absolute", left: 0, top: 0, width: img.ancho, height: img.alto, ...estilo }} />;
 }
 
 // Punto (en coordenadas locales de u) al que apunta: el centro del
@@ -573,7 +596,13 @@ function PuertaAbierta({ cu, d, frame, imagenes }: { cu: ComposicionUbicada; d: 
   );
 }
 
-export function EscenaKit({ cu, frame, fps, d: disparos, imagenes, objetivos, vista, mirada: miradaForzada }: PropsEscenaKit) {
+// La noche de un EscenaKit suelto: un lienzo sobre lo que se ve (su vista).
+function NocheDeVista({ cu, vista }: { cu: ComposicionUbicada; vista?: Rect }) {
+  const r = vista ?? { x: CAPA_NOCHE.x, y: CAPA_NOCHE.y, ancho: CAPA_NOCHE.ancho, alto: CAPA_NOCHE.alto };
+  return <LienzoNoche x={r.x} y={r.y} ancho={r.ancho} alto={r.alto} nivel={1} luces={lucesEnVista(cu.c.fondo, r, r.ancho, r.alto)} />;
+}
+
+export function EscenaKit({ cu, frame, fps, d: disparos, imagenes, objetivos, vista, mirada: miradaForzada, sinNoche }: PropsEscenaKit) {
   const seVe = (r: Rect | null | undefined) => !vista || !r || seTocan(r, vista, MARGEN_VISTA);
   const fondo = imagenes[clave.fondo(cu)];
   const hueco = casillaHuecoEnIsla(cu);
@@ -727,7 +756,8 @@ export function EscenaKit({ cu, frame, fps, d: disparos, imagenes, objetivos, vi
       {capasPared}
       {piso.map((x) => x.nodo)}
       {/* De noche: oscuro azulado con luz cálida de las lámparas, encima de todo (también de la gente). */}
-      {esNoche(cu) && <Img img={imagenes[clave.capaNoche(cu)]} estilo={{ left: CAPA_NOCHE.x, top: CAPA_NOCHE.y, width: CAPA_NOCHE.ancho, height: CAPA_NOCHE.alto }} />}
+      {/* En el mundo la pinta MundoIlustrado en coordenadas de pantalla (sinNoche); suelto (cartel, puerta del celular), cubre su vista. */}
+      {esNoche(cu) && !sinNoche && <NocheDeVista cu={cu} vista={vista} />}
     </>
   );
 }

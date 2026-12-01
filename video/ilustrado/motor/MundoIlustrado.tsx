@@ -8,7 +8,8 @@ import { CATALOGO, PANTALLA, type IdEscena, type IdIsla } from "./catalogo";
 import { ALTO_PANTALLA, ANCHO_PANTALLA, seTocan, vistaDelMundo } from "./geometria";
 import { disparosDeEscena } from "./plan";
 import { PISO_Y } from "./recorrido";
-import { camaraDelCuadro, type ReelPreparado } from "./preparar";
+import { camaraDelCuadro, nocheDelCuadro, type ReelPreparado } from "./preparar";
+import { LienzoNoche } from "../kit/CapaNoche";
 import { IslaBilletera, IslaGrafica, IslaMultitud, IslaOpciones, IslaRelojCliente, TAM_MONEDA } from "./escenas/Islas";
 import { PantallaChat, PantallaFeed, PantallaPerfil, PantallaPublicacion } from "./escenas/Pantallas";
 import type { MarcaIlustrada, PaletaIlustrada, PropsEscena } from "./escenas/tipos";
@@ -51,6 +52,34 @@ function rectVisible(id: string, r: { x: number; y: number; ancho: number; alto:
 }
 const FUNDIDO_PANTALLA = 8;
 
+// Lo que se ve en un cuadro (con lo que cada isla deja ver alrededor).
+export function islasVisiblesEn(reel: ReelPreparado, frame: number): string[] {
+  const vista = vistaDelMundo(camaraDelCuadro(reel, frame));
+  return Object.keys(reel.recorrido).filter((id) => seTocan(rectVisible(id, reel.recorrido[id], !!reel.registro.composicion(id)), vista, MARGEN_CULLING));
+}
+// Una isla se monta PREMONTAJE cuadros antes de verse (staging 1 dic 2026,
+// pieza 14242121: montada recién en el cuadro del corte, el render del
+// navegador capturó antes de que cargaran sus imágenes y quedó la cara de
+// la clienta flotando, sin cuerpo, sin horno ni repisas).
+export const PREMONTAJE = 20;
+const MONTADAS = new WeakMap<ReelPreparado, string[][]>();
+export function islasMontadasPorCuadro(reel: ReelPreparado): string[][] {
+  const hecho = MONTADAS.get(reel);
+  if (hecho) return hecho;
+  const r = calcularMontadas(reel);
+  MONTADAS.set(reel, r);
+  return r;
+}
+function calcularMontadas(reel: ReelPreparado): string[][] {
+  const total = reel.linea.duracionCuadros;
+  const visibles = Array.from({ length: total }, (_, f) => islasVisiblesEn(reel, f));
+  return visibles.map((_, f) => {
+    const s = new Set<string>();
+    for (let g = f; g < Math.min(total, f + PREMONTAJE + 1); g++) for (const id of visibles[g]) s.add(id);
+    return [...s];
+  });
+}
+
 export type PropsMundo = {
   frame: number;
   fps: number;
@@ -69,11 +98,14 @@ export function MundoIlustrado({ frame, fps, reel, paleta, tema, marca, fotoUrl,
   const cam = camaraDelCuadro(reel, frame);
   const objetivosKit = (escena: string) => reel.disparos.filter((x) => x.escena === escena && x.objetivo).map((x) => ({ accion: x.accion, cuadro: x.cuadro, objetivo: x.objetivo! }));
   const vista = vistaDelMundo(cam);
+  const noche = nocheDelCuadro(reel, cam);
   const pisoEnPantalla = ALTO_PANTALLA / 2 + (PISO_Y - cam.y) * cam.zoom;
   const fotoPrendas = imagenesKit[CLAVE_FOTO.prendas]?.url;
   const props = (escena: string): PropsEscena => ({ frame, fps, d: disparosDeEscena(reel.disparos, escena), paleta, tema, marca, fotoUrl, recursos, opciones: reel.opciones, escenario: reel.escenario, fotoPrendas, pregunta: reel.pregunta, imagenesKit });
 
-  const islas = Object.keys(reel.recorrido).filter((id) => seTocan(rectVisible(id, reel.recorrido[id], !!reel.registro.composicion(id)), vista, MARGEN_CULLING));
+  // Islas montadas: las que se ven y las que se verán pronto (PREMONTAJE).
+  const montadas = islasMontadasPorCuadro(reel);
+  const islas = montadas[frame] ?? islasVisiblesEn(reel, frame);
 
   // Pantallas del celular: la actual y, durante el fundido, la anterior.
   const iActual = reel.pantallas.reduce((acc, p, i) => (frame >= p.cuadro ? i : acc), 0);
@@ -134,6 +166,7 @@ export function MundoIlustrado({ frame, fps, reel, paleta, tema, marca, fotoUrl,
                   imagenes={imagenesKit}
                   objetivos={objetivosKit(id)}
                   vista={{ x: vista.x - r.x, y: vista.y - r.y, ancho: vista.ancho, alto: vista.alto }}
+                  sinNoche
                 />
               </div>
             );
@@ -161,6 +194,8 @@ export function MundoIlustrado({ frame, fps, reel, paleta, tema, marca, fotoUrl,
           );
         })}
       </div>
+      {/* La noche, en coordenadas de pantalla: cubre siempre el cuadro completo (nocheEnPantalla.ts). */}
+      <LienzoNoche x={0} y={0} ancho={ANCHO_PANTALLA} alto={ALTO_PANTALLA} nivel={noche.nivel} luces={noche.luces} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { controlarArranquesDeVoz, type TramoVoz } from "./controlArranquesVoz";
+import { arranquesDeVoz, controlarArranquesDeVoz, envolventeDb, type TramoVoz } from "./controlArranquesVoz";
 
 // Voz sintética: palabras = ráfagas con ataque de 30 ms, separadas por
 // silencio de piso (-70 dB). El "video final" se arma colocando cada tramo
@@ -111,4 +111,19 @@ describe("control de arranques de voz (energía del video final vs. voz TTS orig
     const r = controlarArranquesDeVoz({ original: { muestras: original, sampleRate: SR }, final: { muestras: final, sampleRate: SR }, tramos: TRAMOS_BIEN });
     expect(r.hallazgos).toEqual([]);
   });
+});
+
+// Staging 1 dic 2026 (pieza 14242121): en un Mac el AudioContext decodifica
+// a 44,1 kHz; las ventanas de 5 ms redondeadas a 221 muestras corrían la
+// medición 0,23 % y el control veía "55 ms de margen" donde había 125.
+describe("envolvente con ventanas exactas a cualquier frecuencia", () => {
+  for (const sr of [16000, 24000, 44100, 48000]) {
+    it(`a ${sr} Hz, un arranque a los 32 s se mide a los 32 s`, () => {
+      const muestras = new Float32Array(Math.round(34 * sr));
+      for (let i = Math.round(32 * sr); i < muestras.length; i++) muestras[i] = 0.3 * Math.sin((2 * Math.PI * 220 * i) / sr);
+      const arranques = arranquesDeVoz(envolventeDb({ muestras, sampleRate: sr }));
+      expect(arranques).toHaveLength(1);
+      expect(Math.abs(arranques[0] - 32)).toBeLessThan(0.006);
+    });
+  }
 });

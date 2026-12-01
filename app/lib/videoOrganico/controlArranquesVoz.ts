@@ -39,14 +39,21 @@ export const PERDIDA_MAXIMA_DB = 3;
 export const DESFASE_MAXIMO_MS = 40;
 const BUSQUEDA_LOCAL_S = 0.15;
 
+// Ventanas de paso_s EXACTOS (bordes fraccionarios en muestras): a 44,1 kHz
+// 5 ms son 220,5 muestras; redondear a 221 corría cada ventana 0,23 % y el
+// control medía hasta ~70 ms de menos al final de un reel de 36 s (staging
+// 1 dic 2026: "el corte de pausa quedó a solo 55 ms" con 125 ms reales, en
+// los Mac, cuyo AudioContext decodifica a 44,1 kHz).
 export function envolventeDb(audio: AudioMono, paso_s = PASO_S): Float32Array {
-  const n = Math.max(1, Math.round(paso_s * audio.sampleRate));
-  const k = Math.floor(audio.muestras.length / n);
+  const porPaso = paso_s * audio.sampleRate;
+  const k = Math.floor(audio.muestras.length / porPaso);
   const salida = new Float32Array(k);
   for (let i = 0; i < k; i++) {
+    const a = Math.round(i * porPaso);
+    const b = Math.max(a + 1, Math.min(audio.muestras.length, Math.round((i + 1) * porPaso)));
     let suma = 0;
-    for (let j = i * n; j < (i + 1) * n; j++) suma += audio.muestras[j] * audio.muestras[j];
-    salida[i] = 10 * Math.log10(suma / n + 1e-18);
+    for (let j = a; j < b; j++) suma += audio.muestras[j] * audio.muestras[j];
+    salida[i] = 10 * Math.log10(suma / (b - a) + 1e-18);
   }
   return salida;
 }

@@ -1,6 +1,7 @@
 // Tanda 3 del kit (30 nov 2026): pastelería, tienda de belleza, influencer,
 // dinero, caneca, delantal, la pose "pensar", la luz de noche, la escena de
 // la pregunta (la protagonista pensando bajo el cartel) y el corte al cartel.
+import { lucesDeIsla } from "./nocheEnPantalla";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
@@ -35,17 +36,18 @@ describe("tanda 3: lugares nuevos y luz de noche", () => {
     expect(svgFondo("calle", "crema", true)!.svg).toContain("#FFF4D6"); // luna y estrellas
   });
 
-  it("una composición de noche pide su capa de noche (chica: es todo degradé) y su fondo nocturno; de día, no", () => {
+  it("una composición de noche pide su fondo nocturno (la capa de noche ya no es una imagen); de día, no", () => {
     const noche = ubicarComposicion(comp({ fondo: "pasteleria", luz: "noche", personajes: [prota], objetos: [] }), "s");
     const piezas = piezasDeComposicion(noche);
-    const capa = piezas.find((p) => p.clave === clave.capaNoche(noche));
-    expect(capa?.escala).toBeLessThan(0.5);
     expect(piezas.some((p) => p.clave === "fondo:pasteleria:" + noche.pared + ":noche")).toBe(true);
-    const dia = ubicarComposicion(comp({ fondo: "pasteleria", personajes: [prota], objetos: [] }), "s");
-    expect(piezasDeComposicion(dia).some((p) => p.clave.startsWith("noche:"))).toBe(false);
-    // Y se dibuja encima de todo.
-    const html = renderToStaticMarkup(createElement(EscenaKit, { cu: noche, frame: 30, fps: 30, d: {}, imagenes: urlsSinRasterizar(piezas) }));
-    expect(html.lastIndexOf("width:3600px")).toBeGreaterThan(html.lastIndexOf("<img"));
+    expect(piezas.some((p) => p.clave.startsWith("noche:"))).toBe(false);
+    // Suelto (cartel de la pregunta, puerta del celular): un lienzo de noche encima de todo, del tamaño de su vista.
+    const vista = { x: 100, y: 200, ancho: 1300, alto: 2000 };
+    const html = renderToStaticMarkup(createElement(EscenaKit, { cu: noche, frame: 30, fps: 30, d: {}, imagenes: urlsSinRasterizar(piezas), vista }));
+    expect(html.lastIndexOf("<canvas")).toBeGreaterThan(html.lastIndexOf("<img"));
+    expect(html).toContain("width:1300px;height:2000px");
+    // En el mundo la pinta MundoIlustrado en pantalla: el EscenaKit no.
+    expect(renderToStaticMarkup(createElement(EscenaKit, { cu: noche, frame: 30, fps: 30, d: {}, imagenes: urlsSinRasterizar(piezas), vista, sinNoche: true }))).not.toContain("<canvas");
   });
 });
 
@@ -239,9 +241,8 @@ describe("tanda 4: influencer, estudio y plano de la plata", () => {
 
   it("el estudio se dibuja (de noche, con su capa de noche)", () => {
     expect(svgFondo("estudio", "celeste")!.svg.length).toBeGreaterThan(1000);
-    // Sin vidrios: de noche lo oscurece la capa de noche (con sus pozos de luz).
-    const noche = ubicarComposicion(comp({ fondo: "estudio", luz: "noche", personajes: [prota], objetos: [] }), "s");
-    expect(piezasDeComposicion(noche).some((p) => p.clave === clave.capaNoche(noche))).toBe(true);
+    // Sin vidrios: de noche lo oscurece la noche en pantalla (con la luz de sus lámparas del techo).
+    expect(lucesDeIsla("estudio").length).toBeGreaterThan(1);
   });
 
   it("cuando la plata vuela a la billetera de alguien, la cámara la encuadra en plano medio (no de cuerpo entero)", () => {

@@ -8,7 +8,6 @@ import { svgAntebrazo, svgBrazo, svgCabeza, svgCuerpo, svgPeloAtras, svgPierna, 
 import { svgCartelera, svgDibujo, svgDulces, svgPupitre, svgSalon, svgSilla } from "./dibujoObjetos";
 import type { ComposicionUbicada } from "./composicion";
 import {
-  ESCALA_NOCHE,
   aNoche,
   svgAroDeLuz,
   svgAroDeLuzEncendido,
@@ -17,7 +16,6 @@ import {
   svgCajaRegistradora,
   svgCajonRegistradora,
   svgCaneca,
-  svgCapaNoche,
   svgCorazonFlotante,
   svgCrema,
   svgHorno,
@@ -40,7 +38,6 @@ export const esNoche = (cu: ComposicionUbicada) => cu.c.luz === "noche";
 export const clave = {
   fondo: (cu: ComposicionUbicada) => `fondo:${cu.c.fondo}:${cu.pared}${esNoche(cu) ? ":noche" : ""}`,
   hojaPuerta: (cu: ComposicionUbicada) => `puerta:${cu.c.fondo}${esNoche(cu) ? ":noche" : ""}`,
-  capaNoche: (cu: ComposicionUbicada) => `noche:${cu.c.fondo}`,
   // Variantes y partes sueltas de los objetos de la tanda 3 (encendido,
   // cajón abierto, tapa, lo que flota).
   extra: (nombre: string) => `extra:${nombre}`,
@@ -133,10 +130,6 @@ export function piezasDeComposicion(cu: ComposicionUbicada): Pieza[] {
   });
   else poner(clave.fondo(cu), () => svgFondo(cu.c.fondo, cu.pared, noche));
   poner(clave.hojaPuerta(cu), () => svgHojaPuerta(cu.c.fondo, noche));
-  if (noche) {
-    poner(clave.capaNoche(cu), () => svgCapaNoche(cu.c.fondo));
-    escalas.set(clave.capaNoche(cu), ESCALA_NOCHE);
-  }
   for (const u of cu.personajes) {
     const a = u.aspecto;
     poner(clave.cuerpo(a), () => svgCuerpo(a));

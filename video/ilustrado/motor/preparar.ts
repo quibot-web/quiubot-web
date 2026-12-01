@@ -15,6 +15,7 @@ import { resolverDisparos, type Disparo, type EscenarioPlan, type PlanIlustrado 
 import { construirRecorrido, type Recorrido } from "./recorrido";
 import { composicionDeLaPregunta } from "../kit/pregunta";
 import type { ComposicionUbicada } from "../kit/composicion";
+import { lucesDelMundo, lucesEnPantalla, nivelDeNoche, type NocheDelCuadro } from "../kit/nocheEnPantalla";
 
 export type CambioPantalla = { cuadro: number; pantalla: IdEscena };
 export type Viaje = { desde: { x: number; y: number }; hacia: { x: number; y: number }; cuadro: number; duracion: number };
@@ -146,4 +147,14 @@ export function camaraDelCuadro(reel: Pick<ReelPreparado, "camara" | "tomas" | "
   // En el kit con barrido, la deriva baja (barrido + deriva <= margen de encuadreSeguro).
   const deriva = enKit && (reel.movimiento === "barrer_derecha" || reel.movimiento === "barrer_izquierda") ? 3 : 8;
   return { x: conPulso.x + Math.sin(frame / 40) * deriva, y: conPulso.y + (enCelular ? 0 : Math.cos(frame / 52) * deriva), zoom: conPulso.zoom };
+}
+
+// La noche del cuadro (en pantalla): su nivel según dónde está la cámara y
+// las lámparas de los lugares de noche que se ven. Ver nocheEnPantalla.ts.
+export function nocheDelCuadro(reel: Pick<ReelPreparado, "recorrido" | "registro">, cam: Encuadre): NocheDelCuadro {
+  const deNoche = (id: string) => reel.registro.composicion(id)?.c.luz === "noche";
+  const nivel = nivelDeNoche(reel.recorrido, deNoche, cam.x);
+  if (nivel <= 0) return { nivel: 0, luces: [] };
+  const luces = lucesDelMundo(reel.recorrido, (id) => (deNoche(id) ? reel.registro.composicion(id)!.c.fondo : null));
+  return { nivel, luces: lucesEnPantalla(luces, cam) };
 }

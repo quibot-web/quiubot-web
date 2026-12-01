@@ -23,6 +23,10 @@ import { aUrlLocal } from "./recursosLocales";
 import { piezasDeComposicion, rasterizarPiezas, type ImagenesKit } from "./kit/piezas";
 import { claveFotoPrincipal, piezasDeEscenario } from "./kit/fotosEscenario";
 import { CapaIlustracionIA, opacidadIA, tramosIA } from "./CapaIlustracionIA";
+import { Audio } from "@remotion/media";
+import { estadoVisual, planDeEfectos } from "./efectos/emociones";
+import { CapaEmocion, MundoConEmocion } from "./efectos/CapaEmocion";
+import { pistaDeEfectos, wavMono16 } from "./efectos/sonidos";
 
 export type PropsReelIlustrado = {
   tiempos: TiemposIlustrado;
@@ -59,6 +63,9 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
   const semillaReel = semilla ?? JSON.stringify(tiempos.palabrasPorEscena.map((p) => p.palabras.length));
   const reel = useMemo(() => prepararReel(tiempos, plan, fps, semillaReel), [tiempos, plan, fps, semillaReel]);
   const paleta = paletaNoche(tema);
+  // Efectos según la emoción de cada frase (y sonidos de contexto).
+  const efectos = useMemo(() => planDeEfectos(reel, plan), [reel, plan]);
+  const estadoEmocion = estadoVisual(efectos.visuales, frame, fps);
   const foto = fotoUrl ?? null;
   // Una sola espera al inicio: imágenes fijas, foto y recursos horneados
   // (foto apagada/clara, halo de luz). El mundo se monta recién cuando
@@ -68,7 +75,7 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
   // Con la pestaña oculta el navegador frena la precarga: más plazo (si no,
   // pasados ~28 s el reel caía al estilo de siempre, sin ilustración).
   const [espera] = useState(() => delayRender("Precargando imágenes del reel ilustrado", { timeoutInMilliseconds: 120_000, retries: 1 }));
-  const [listo, setListo] = useState<{ recursos: RecursosGenerados; foto: string; kit: ImagenesKit; ia: Record<string, string> } | null>(null);
+  const [listo, setListo] = useState<{ recursos: RecursosGenerados; foto: string; kit: ImagenesKit; ia: Record<string, string>; sonidos: string | null } | null>(null);
   useEffect(() => {
     let vigente = true;
     (async () => {
@@ -93,6 +100,10 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
       // La protagonista pensando debajo del cartel de opciones.
       if (reel.pregunta) piezas.push(...piezasDeComposicion(reel.pregunta));
       const kit = { ...(piezas.length ? await rasterizarPiezas(piezas) : {}), ...fotosRubro };
+      // Pista de efectos de sonido (sintetizada, atenuada bajo la voz).
+      const sonidos = efectos.sonidos.length
+        ? URL.createObjectURL(new Blob([wavMono16(pistaDeEfectos(efectos.sonidos, fps, reel.linea.duracionCuadros / fps, reel.linea.palabras.map((p) => ({ inicio_s: p.desde / fps, fin_s: p.hasta / fps }))))], { type: "audio/wav" }))
+        : null;
       // Ilustraciones IA: a blob: local (CORS) y precargadas. Una que no
       // carga queda fuera y esa frase se ve con el kit.
       const ia: Record<string, string> = {};
@@ -101,12 +112,12 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
         if (local) ia[il.escena_id] = local;
       }));
       await precargarImagenes([...urlsImagenesFijas(), fotoLocal, generados.fotoApagada, generados.fotoClara, generados.brilloLuz, ...Object.values(kit).map((k) => k.url), ...Object.values(ia)].filter(Boolean));
-      if (vigente) setListo({ recursos: generados, foto: fotoLocal, kit, ia });
+      if (vigente) setListo({ recursos: generados, foto: fotoLocal, kit, ia, sonidos });
     })();
     return () => {
       vigente = false;
     };
-  }, [foto, paleta.luz, marca.colorMarca, marca.colorSecundario, marca.inicial, plan.composiciones, plan.escenario?.rubro, plan.ilustracionesIA, reel.registro, reel.pregunta]);
+  }, [foto, paleta.luz, marca.colorMarca, marca.colorSecundario, marca.inicial, plan.composiciones, plan.escenario?.rubro, plan.ilustracionesIA, reel.registro, reel.pregunta, efectos, fps, reel.linea]);
   const tramos = useMemo(() => (listo ? tramosIA(plan.ilustracionesIA, reel.linea, listo.ia) : []), [listo, plan.ilustracionesIA, reel.linea]);
   // Mientras la ilustración tapa todo, el mundo del kit no se dibuja.
   const tapaTodo = opacidadIA(tramos, frame) >= 1;
@@ -115,8 +126,14 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
   }, [listo, espera, continueRender]);
   return (
     <AbsoluteFill style={{ fontFamily: familiaDeFuente(tema.fuente), background: paleta.fondoProfundo, overflow: "hidden" }}>
-      {listo && !tapaTodo && <MundoIlustrado frame={frame} fps={fps} reel={reel} paleta={paleta} tema={tema} marca={marca} fotoUrl={listo.foto} recursos={listo.recursos} imagenesKit={listo.kit} />}
+      {listo && !tapaTodo && (
+        <MundoConEmocion estado={estadoEmocion}>
+          <MundoIlustrado frame={frame} fps={fps} reel={reel} paleta={paleta} tema={tema} marca={marca} fotoUrl={listo.foto} recursos={listo.recursos} imagenesKit={listo.kit} />
+        </MundoConEmocion>
+      )}
       {listo && <CapaIlustracionIA tramos={tramos} frame={frame} fps={fps} />}
+      {listo && <CapaEmocion estado={estadoEmocion} />}
+      {listo?.sonidos && <Audio src={listo.sonidos} volume={1} />}
       <Subtitulo linea={reel.linea} frame={frame} luz={paleta.luz} etiqueta={serie ? textoSerie(serie) : null} />
       {pistaMusicaUrl && reel.linea.palabras.length > 0 && (
         <CapaMusicaConDucking

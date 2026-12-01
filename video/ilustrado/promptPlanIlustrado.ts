@@ -67,6 +67,8 @@ ${METAFORAS.map((m) => `- ${m}`).join("\n")}
 NARRACIÓN (cada palabra con su número entre corchetes, por frase):
 ${frases}
 
+EMOCIÓN: cada frase lleva "emocion", una de: tension (algo está por pasar, un plazo, una espera), tristeza (pérdida, decepción), golpe (sorpresa o mala noticia de repente), angustia (miedo, no alcanza, desesperación), alivio (se resuelve, respira), alegria (celebra, vende, logra algo), neutra (cuenta sin emoción fuerte). Elige la que siente quien escucha en ESA frase; ante la duda, neutra. Solo marcas la emoción: los efectos los pone el código.
+
 REGLAS
 1. Una entrada por frase, en el mismo orden, con su "escena_id".
 2. Cada acción va amarrada a la palabra que la nombra o la provoca ("palabra" = el número entre corchetes de ESA frase). Ejemplo: en "se te va una moneda", sale_moneda va en "moneda".
@@ -88,8 +90,8 @@ REGLAS
 RESPONDE SOLO este JSON:
 ${
     opciones.conKit
-      ? `{"composiciones":[ /* opcional: solo si usas el kit */ ],"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1},{"escena":"k_salon","accion":"profesora.senala","palabra":6,"objetivo":"dibujo_nina"}],"metafora":"opcional"}]}`
-      : `{"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1}],"metafora":"opcional"}]}`
+      ? `{"composiciones":[ /* opcional: solo si usas el kit */ ],"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1},{"escena":"k_salon","accion":"profesora.senala","palabra":6,"objetivo":"dibujo_nina"}],"emocion":"neutra","metafora":"opcional"}]}`
+      : `{"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1}],"emocion":"neutra","metafora":"opcional"}]}`
   }${
     erroresPrevios && erroresPrevios.length > 0 ? `\n\nTU RESPUESTA ANTERIOR TUVO ESTOS PROBLEMAS, CORRÍGELOS:\n${erroresPrevios.map((e) => `- ${e}`).join("\n")}` : ""
   }`;
@@ -117,6 +119,8 @@ ${METAFORAS_KIT.map((m) => `- ${m}`).join("\n")}
 NARRACIÓN (cada palabra con su número entre corchetes, por frase):
 ${frases}
 
+EMOCIÓN: cada frase lleva "emocion", una de: tension (algo está por pasar, un plazo, una espera), tristeza (pérdida, decepción), golpe (sorpresa o mala noticia de repente), angustia (miedo, no alcanza, desesperación), alivio (se resuelve, respira), alegria (celebra, vende, logra algo), neutra (cuenta sin emoción fuerte). Elige la que siente quien escucha en ESA frase; ante la duda, neutra. Solo marcas la emoción: los efectos los pone el código.
+
 REGLAS
 1. Una entrada por frase, en el mismo orden, con su "escena_id".
 2. CADA FRASE CON SU ESCENA COMPLETA: una composición del kit (un lugar con el personaje y/o el objeto de la frase) o el celular si la frase habla de la pantalla. Nunca una escena vacía ni un objeto suelto.
@@ -137,7 +141,7 @@ REGLAS
   }
 
 RESPONDE SOLO este JSON:
-{"composiciones":[{"id":"k_tienda","fondo":"tienda","personajes":[{"id":"prota","tipo":"emprendedora","posicion":"centro","pose":"parado","expresion":"normal"}],"objetos":[]}],"frases":[{"escena_id":"e1","acciones":[{"escena":"k_tienda","accion":"prota.acomoda","palabra":1}]}],"faltantes":[]}${
+{"composiciones":[{"id":"k_tienda","fondo":"tienda","personajes":[{"id":"prota","tipo":"emprendedora","posicion":"centro","pose":"parado","expresion":"normal"}],"objetos":[]}],"frases":[{"escena_id":"e1","acciones":[{"escena":"k_tienda","accion":"prota.acomoda","palabra":1}],"emocion":"tension"}],"faltantes":[]}${
     erroresPrevios && erroresPrevios.length > 0 ? `\n\nTU RESPUESTA ANTERIOR TUVO ESTOS PROBLEMAS, CORRÍGELOS:\n${erroresPrevios.map((e) => `- ${e}`).join("\n")}` : ""
   }`;
 }

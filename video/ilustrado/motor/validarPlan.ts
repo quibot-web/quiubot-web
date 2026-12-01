@@ -8,6 +8,7 @@
 // extra. La única cadena libre es "metafora", que NUNCA se dibuja: es la
 // explicación de la IA cuando el concepto no está en el catálogo.
 import { z } from "zod";
+import { normalizarEmocion } from "../efectos/emociones";
 import { ElencoSchema, ID_PROTA } from "../kit/elenco";
 import { esIdComposicion } from "../kit/catalogoKit";
 import { CATALOGO, ESCENAS_SOLO_CODIGO, ICONOS_OPCION, ID_ESCENAS, MICRO, definicionAccion } from "./catalogo";
@@ -46,6 +47,9 @@ export const PlanIlustradoSchema = z
               .string()
               .transform((t) => (t.length > 120 ? `${t.slice(0, 117).replace(/\s+\S*$/, "")}…` : t))
               .optional(),
+            // Emoción de la frase (lista cerrada). Lo desconocido es "neutra":
+            // es un adorno, nunca invalida el plan.
+            emocion: z.string().max(30).transform(normalizarEmocion).optional(),
           })
           .strict()
       )
