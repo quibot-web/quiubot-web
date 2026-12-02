@@ -74,6 +74,8 @@ export interface PublicacionOrganica {
   portada_titulo?: string | null;
   portada_subtitulo?: string | null;
   portada_personaje?: string | null;
+  // null = automático; "marca" o uno de los 8 colores de serie.
+  portada_color?: string | null;
   portada_omitida?: boolean | null;
 }
 
@@ -124,6 +126,7 @@ export const COLUMNAS_PUBLICACIONES_ORGANICAS = [
   "portada_titulo",
   "portada_subtitulo",
   "portada_personaje",
+  "portada_color",
   "portada_omitida",
 ] as const;
 

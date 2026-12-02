@@ -15,8 +15,8 @@ import type { Guion } from "@/video/guion.schema";
 // POST: guarda título/subtítulo/personaje y, si viene, sube el JPEG al
 // Cloudinary del usuario (siempre el mismo archivo por pieza: sin basura).
 
-const COLUMNAS = "id, estado, tema, guion, continua_de_id, portada_url, portada_titulo, portada_subtitulo, portada_personaje, portada_omitida";
-type Pieza = FilaSerie & { estado: string; portada_url: string | null; portada_titulo: string | null; portada_subtitulo: string | null; portada_personaje: string | null; portada_omitida: boolean | null };
+const COLUMNAS = "id, estado, tema, guion, continua_de_id, portada_url, portada_titulo, portada_subtitulo, portada_personaje, portada_color, portada_omitida";
+type Pieza = FilaSerie & { estado: string; portada_url: string | null; portada_titulo: string | null; portada_subtitulo: string | null; portada_personaje: string | null; portada_color: string | null; portada_omitida: boolean | null };
 
 async function cargar<Extra extends object = Record<never, never>>(id: string, campos = "") {
   const acceso = await accesoContenido<Extra>(campos);
@@ -35,7 +35,7 @@ async function serieDe(pieza: Pieza, userId: string) {
   if (!guion?.serie) return null;
   let primera: FilaSerie = pieza;
   for (let k = 0; primera.continua_de_id && k < 5; k++) {
-    const { data } = await supabaseAdmin.from("publicaciones_organicas").select("id, tema, guion, continua_de_id, portada_titulo").eq("id", primera.continua_de_id).eq("user_id", userId).maybeSingle();
+    const { data } = await supabaseAdmin.from("publicaciones_organicas").select("id, tema, guion, continua_de_id, portada_titulo, portada_color").eq("id", primera.continua_de_id).eq("user_id", userId).maybeSingle();
     if (!data) break;
     primera = data as unknown as FilaSerie;
   }
@@ -50,7 +50,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { usuario, pieza } = c;
   return NextResponse.json({
     serie: await serieDe(pieza, usuario.id),
-    portada: { url: pieza.portada_url, titulo: pieza.portada_titulo, subtitulo: pieza.portada_subtitulo, personaje: pieza.portada_personaje, omitida: !!pieza.portada_omitida },
+    portada: { url: pieza.portada_url, titulo: pieza.portada_titulo, subtitulo: pieza.portada_subtitulo, personaje: pieza.portada_personaje, color: pieza.portada_color, omitida: !!pieza.portada_omitida },
     editable: (ESTADOS_QUE_ACEPTAN_PORTADA as readonly string[]).includes(pieza.estado),
   });
 }
@@ -65,7 +65,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const form = await req.formData().catch(() => null);
   if (!form) return NextResponse.json({ error: "Faltan los datos de la portada." }, { status: 400 });
-  const cambios: Record<string, unknown> = camposDePortada({ titulo: form.get("titulo") ?? undefined, subtitulo: form.get("subtitulo") ?? undefined, personaje: form.get("personaje") ?? undefined });
+  const cambios: Record<string, unknown> = camposDePortada({ titulo: form.get("titulo") ?? undefined, subtitulo: form.get("subtitulo") ?? undefined, personaje: form.get("personaje") ?? undefined, color: form.get("color") ?? undefined });
+  // En una serie, el color se elige en la parte 1 (las demás lo heredan).
+  if ((pieza.guion as Guion | null)?.serie && pieza.continua_de_id) delete cambios.portada_color;
 
   const archivo = form.get("archivo");
   if (archivo instanceof Blob) {
@@ -95,9 +97,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     .eq("id", id)
     .eq("user_id", usuario.id)
     .in("estado", ESTADOS_QUE_ACEPTAN_PORTADA as unknown as string[])
-    .select("portada_url, portada_titulo, portada_subtitulo, portada_personaje")
+    .select("portada_url, portada_titulo, portada_subtitulo, portada_personaje, portada_color")
     .maybeSingle();
   if (error) return NextResponse.json({ error: esErrorFaltaColumnaPortada(error.message) ? MENSAJE_FALTA_SQL_PORTADA : "No se pudo guardar la portada." }, { status: 500 });
   if (!data) return NextResponse.json({ error: "La pieza cambió de estado mientras guardabas la portada." }, { status: 409 });
-  return NextResponse.json({ ok: true, portada: { url: data.portada_url, titulo: data.portada_titulo, subtitulo: data.portada_subtitulo, personaje: data.portada_personaje } });
+  return NextResponse.json({ ok: true, portada: { url: data.portada_url, titulo: data.portada_titulo, subtitulo: data.portada_subtitulo, personaje: data.portada_personaje, color: data.portada_color } });
 }

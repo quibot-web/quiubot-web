@@ -43,11 +43,35 @@ const esHex = (c: string | null | undefined): c is string => !!c && /^#[0-9a-fA-
 const AIRE = 0.5;
 // El halo detrás del personaje (un poco más claro que el fondo).
 const colorHalo = (fondo: string) => aclarar(fondo, 0.14);
-// Oscurece el fondo hasta que el blanco se lea con aire, también sobre el halo.
-export function fondoLegible(hex: string): string {
-  let c = esHex(hex) ? hex : "#534AB7";
-  for (let i = 0; i < 60 && (contraste(c, "#FFFFFF") < CONTRASTE_MINIMO + AIRE || contraste(colorHalo(c), "#FFFFFF") < CONTRASTE_MINIMO); i++) c = oscurecer(c, 0.05);
-  return c;
+export const BLANCO = "#FFFFFF";
+export const TINTA = "#14161C";
+// Paleta de la portada para un color de fondo cualquiera (de serie, de la
+// marca o elegido): el texto se ajusta al fondo (blanco si se lee con aire,
+// si no tinta oscura) y el fondo solo se toca lo mínimo si ninguno de los
+// dos alcanza (tonos medios), así la elección se respeta.
+export type PaletaPortada = { fondo: string; texto: string; acento: string; franja: string; halo: string };
+export function paletaPortada(hex: string): PaletaPortada {
+  let fondo = esHex(hex) ? hex.toUpperCase() : "#534AB7";
+  const claro = contraste(fondo, BLANCO) < CONTRASTE_MINIMO + AIRE && contraste(fondo, TINTA) > contraste(fondo, BLANCO);
+  const texto = claro ? TINTA : BLANCO;
+  const ajustar = (c: string) => (claro ? aclarar(c, 0.05) : oscurecer(c, 0.05));
+  // (El halo no lleva texto encima: no cuenta para el contraste.)
+  for (let i = 0; i < 60 && contraste(fondo, texto) < CONTRASTE_MINIMO + AIRE; i++) fondo = ajustar(fondo);
+  // Franja del subtítulo: se separa del fondo hacia el lado que más contrasta con el texto.
+  let franja = claro ? aclarar(fondo, 0.45) : oscurecer(fondo, 0.32);
+  // Fondo casi blanco o casi negro: hacia el otro lado, sin perder el contraste del texto.
+  if (contraste(franja, fondo) < 1.15) franja = claro ? oscurecer(fondo, 0.12) : aclarar(fondo, 0.18);
+  // Halo: más claro que el fondo; si el fondo ya es casi blanco, un poco más oscuro.
+  const halo = contraste(colorHalo(fondo), fondo) < 1.06 ? oscurecer(fondo, 0.06) : colorHalo(fondo);
+  return { fondo, texto, acento: acentoSobre(fondo, texto), franja, halo };
+}
+// Compatibilidad: el fondo ya ajustado.
+export const fondoLegible = (hex: string) => paletaPortada(hex).fondo;
+// Texto de acento (el "PARTE"): sobre fondo oscuro, amarillo si contrasta
+// con aire (si no, blanco); sobre fondo claro, el mismo tono bien oscuro.
+export function acentoSobre(fondo: string, texto: string = BLANCO): string {
+  const opciones = texto === BLANCO ? ["#FFD84D", "#FFE27A", "#FFEDA8"] : [0.62, 0.7, 0.78].map((k) => oscurecer(fondo, k));
+  return opciones.find((c) => contraste(fondo, c) >= CONTRASTE_MINIMO + 0.3) ?? texto;
 }
 
 // Tono (0-360) de un color; los grises no tienen tono (null).
@@ -84,9 +108,31 @@ export function colorDeSerie(nombre: string, evitar: string[] = []): string {
   }
   return COLORES_SERIE[h % COLORES_SERIE.length];
 }
-// Texto de acento (el "PARTE"): amarillo si contrasta con aire, si no blanco.
-export function acentoSobre(fondo: string): string {
-  return ["#FFD84D", "#FFE27A", "#FFEDA8"].find((c) => contraste(fondo, c) >= CONTRASTE_MINIMO + 0.3) ?? "#FFFFFF";
+
+// ---------- Color elegido en la revisión ----------
+// "Automático" (null): el de hoy (serie: el calculado; suelto: la marca).
+// Si no, uno de los 8 de serie o "marca" (el color de la marca del usuario,
+// se lee al dibujar: si la marca cambia, la portada lo sigue).
+export const ELECCION_MARCA = "marca";
+export type ColorSerie = (typeof COLORES_SERIE)[number];
+export type EleccionColor = ColorSerie | typeof ELECCION_MARCA;
+export const NOMBRES_COLOR_SERIE: Record<ColorSerie, string> = { "#6B2FA0": "Morado", "#0F6E7A": "Petróleo", "#B0303F": "Rojo vino", "#2C6E49": "Verde", "#A8461B": "Ladrillo", "#2A3F96": "Azul", "#8E2766": "Fucsia", "#3D4B5C": "Pizarra" };
+// Lo guardado o enviado -> una elección válida (null = automático).
+export function eleccionColor(v: unknown): EleccionColor | null {
+  if (typeof v !== "string") return null;
+  if (v === ELECCION_MARCA) return ELECCION_MARCA;
+  const c = v.toUpperCase();
+  return (COLORES_SERIE as readonly string[]).includes(c) ? (c as ColorSerie) : null;
+}
+// El color de fondo de una elección; null = automático (lo resuelve quien llama).
+export function colorDeEleccion(e: EleccionColor | null | undefined, colorMarca: string): string | null {
+  if (!e) return null;
+  return e === ELECCION_MARCA ? (esHex(colorMarca) ? colorMarca : "#534AB7") : e;
+}
+// Aviso suave: el fondo tiene el mismo tono que la ropa del personaje y
+// poco contraste con ella (la silueta se pierde). No bloquea la elección.
+export function seConfundeConRopa(fondo: string, aspecto: AspectoPersonaje): boolean {
+  return [COLORES_ROPA[aspecto.ropa], COLORES_ROPA[aspecto.ropa2]].some((r) => !!r && distanciaTono(fondo, r) < DISTANCIA_MINIMA_TONO && contraste(fondo, r) < 3);
 }
 
 // ---------- Textos ----------
@@ -201,6 +247,8 @@ export type DatosPortada = {
   // Intriga de este capítulo (solo series).
   subtitulo: string | null;
   colorMarca: string;
+  // Reel suelto: el fondo elegido en la revisión (null = la marca).
+  color?: string | null;
   aspecto: AspectoPersonaje;
   emocion: Emocion;
   objeto: ObjetoPortada | null;
@@ -217,6 +265,8 @@ export type DisenoPortada = {
   textos: TextoPortada[];
   personaje: { svg: string; caja: Caja };
   objeto: { svg: string; caja: Caja } | null;
+  // El fondo tiene el tono de la ropa del personaje (aviso suave en la revisión).
+  avisoRopa: boolean;
 };
 
 // Personaje: retrato del kit (cabeza y pecho) con la cara de la emoción,
@@ -236,30 +286,33 @@ function objetoEn(objeto: ObjetoPortada | null): DisenoPortada["objeto"] {
 }
 
 export function disenoPortada(d: DatosPortada): DisenoPortada {
-  const fondo = fondoLegible(d.serie ? d.serie.color : d.colorMarca);
+  const pal = paletaPortada(d.serie ? d.serie.color : d.color || d.colorMarca);
+  const { fondo, texto } = pal;
+  // La sombra solo ayuda bajo texto blanco (bajo tinta oscura ensucia).
+  const sombra = texto === BLANCO;
   const personaje = { svg: svgRetrato(d.aspecto, CARA_DE_EMOCION[d.emocion]), caja: CAJA_PERSONAJE };
-  const halo = { cx: ANCHO_PORTADA / 2, cy: CAJA_PERSONAJE.y + LADO_PERSONAJE * 0.45, r: 460, color: colorHalo(fondo) };
+  const halo = { cx: ANCHO_PORTADA / 2, cy: CAJA_PERSONAJE.y + LADO_PERSONAJE * 0.45, r: 460, color: pal.halo };
   const ancho = ANCHO_PORTADA - 2 * MARGEN;
   const arriba = ZONA_CUADRICULA.y + 60;
-  const base = { fondo, halo, personaje, objeto: objetoEn(d.objeto) };
+  const base = { fondo, halo, personaje, objeto: objetoEn(d.objeto), avisoRopa: seConfundeConRopa(fondo, d.aspecto) };
   if (d.serie) {
     const subtitulo = d.subtitulo ? tituloCorto(d.subtitulo) : "";
-    const franja = subtitulo ? { x: MARGEN - 10, y: arriba + 690, ancho: ancho + 20, alto: 170, color: oscurecer(fondo, 0.32) } : null;
+    const franja = subtitulo ? { x: MARGEN - 10, y: arriba + 690, ancho: ancho + 20, alto: 170, color: pal.franja } : null;
     return {
       ...base,
       franja,
       textos: [
-        { rol: "nombre", texto: tituloCorto(d.serie.nombre), caja: { x: MARGEN, y: arriba, ancho, alto: 200 }, familia: "Poppins", peso: 800, tamanoMax: 96, tamanoMin: 64, lineasMax: 2, color: "#FFFFFF", sobre: fondo },
-        { rol: "parte", texto: "PARTE", caja: { x: MARGEN, y: arriba + 205, ancho, alto: 110 }, familia: "Bebas Neue", peso: 400, tamanoMax: 124, tamanoMin: 90, lineasMax: 1, color: acentoSobre(fondo), sobre: fondo, espaciado: 0.12 },
-        { rol: "numero", texto: String(d.serie.parte), caja: { x: MARGEN, y: arriba + 300, ancho, alto: 385 }, familia: "Bebas Neue", peso: 400, tamanoMax: 470, tamanoMin: 300, lineasMax: 1, color: "#FFFFFF", sobre: fondo, sombra: true },
-        ...(franja ? [{ rol: "subtitulo" as const, texto: subtitulo, caja: { x: franja.x + 30, y: franja.y + 14, ancho: franja.ancho - 60, alto: franja.alto - 28 }, familia: "Poppins" as const, peso: 800, tamanoMax: 76, tamanoMin: 56, lineasMax: 2, color: "#FFFFFF", sobre: franja.color }] : []),
+        { rol: "nombre", texto: tituloCorto(d.serie.nombre), caja: { x: MARGEN, y: arriba, ancho, alto: 200 }, familia: "Poppins", peso: 800, tamanoMax: 96, tamanoMin: 64, lineasMax: 2, color: texto, sobre: fondo },
+        { rol: "parte", texto: "PARTE", caja: { x: MARGEN, y: arriba + 205, ancho, alto: 110 }, familia: "Bebas Neue", peso: 400, tamanoMax: 124, tamanoMin: 90, lineasMax: 1, color: pal.acento, sobre: fondo, espaciado: 0.12 },
+        { rol: "numero", texto: String(d.serie.parte), caja: { x: MARGEN, y: arriba + 300, ancho, alto: 385 }, familia: "Bebas Neue", peso: 400, tamanoMax: 470, tamanoMin: 300, lineasMax: 1, color: texto, sobre: fondo, sombra },
+        ...(franja ? [{ rol: "subtitulo" as const, texto: subtitulo, caja: { x: franja.x + 30, y: franja.y + 14, ancho: franja.ancho - 60, alto: franja.alto - 28 }, familia: "Poppins" as const, peso: 800, tamanoMax: 76, tamanoMin: 56, lineasMax: 2, color: texto, sobre: franja.color }] : []),
       ],
     };
   }
   return {
     ...base,
     franja: null,
-    textos: [{ rol: "titulo", texto: tituloCorto(d.titulo), caja: { x: MARGEN, y: arriba + 20, ancho, alto: 640 }, familia: "Poppins", peso: 900, tamanoMax: 170, tamanoMin: 96, lineasMax: 4, color: "#FFFFFF", sobre: fondo, sombra: true }],
+    textos: [{ rol: "titulo", texto: tituloCorto(d.titulo), caja: { x: MARGEN, y: arriba + 20, ancho, alto: 640 }, familia: "Poppins", peso: 900, tamanoMax: 170, tamanoMin: 96, lineasMax: 4, color: texto, sobre: fondo, sombra }],
   };
 }
 
@@ -270,6 +323,8 @@ export type EntradaPortada = {
   // Narración de cada frase y cuánto dura (para la emoción principal).
   frases: { id: string; narracion: string; duracion_s: number }[];
   colorMarca: string;
+  // Reel suelto: el color elegido (null = automático, la marca).
+  color?: EleccionColor | null;
   // Serie (nombre y color ya resueltos desde la parte 1).
   serie: { nombre: string; color: string; parte: number } | null;
   titulo: string | null;
@@ -286,14 +341,18 @@ export function datosPortada(e: EntradaPortada): DatosPortada | null {
     titulo: tituloCorto(e.titulo || e.plan.portada?.titulo || e.frases[0]?.narracion) || "Mira esto",
     subtitulo: e.serie ? tituloCorto(e.subtitulo || e.plan.portada?.subtitulo) || null : null,
     colorMarca: e.colorMarca,
+    color: e.serie ? null : colorDeEleccion(e.color, e.colorMarca),
     aspecto: elegido.aspecto,
     emocion: emocionPrincipal(e.frases.map((f) => ({ emocion: emocionDe.get(f.id), duracion_s: f.duracion_s }))),
     objeto: objetoClave(e.plan, e.frases.map((f) => f.narracion).join(" ")),
   };
 }
 
-// Color de una serie (con la parte 1): lejos de la marca y de la ropa del protagonista.
-export function colorDeSerieDePlan(nombre: string, colorMarca: string, plan: PlanIlustrado | null | undefined, semilla: string): string {
+// Color de una serie (con la parte 1): el elegido en la parte 1 o, en
+// automático, uno lejos de la marca y de la ropa del protagonista.
+export function colorDeSerieDePlan(nombre: string, colorMarca: string, plan: PlanIlustrado | null | undefined, semilla: string, eleccion: EleccionColor | null = null): string {
+  const elegido = colorDeEleccion(eleccion, colorMarca);
+  if (elegido) return elegido;
   const prota = plan ? personajesDelPlan(plan, semilla)[0] : undefined;
   const ropa = prota ? [COLORES_ROPA[prota.aspecto.ropa], COLORES_ROPA[prota.aspecto.ropa2]] : [];
   return colorDeSerie(nombre, [colorMarca, ...ropa]);

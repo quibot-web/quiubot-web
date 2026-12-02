@@ -3,7 +3,7 @@
 // personaje del episodio. El dibujo real (fuentes, medidas) se revisa en
 // el navegador (_debug_/portadas); acá, todo lo que es puro.
 import { describe, expect, it } from "vitest";
-import { CAJA_PERSONAJE, COLORES_SERIE, colorDeSerie, contraste, CONTRASTE_MINIMO, datosPortada, disenoPortada, distanciaTono, DISTANCIA_MINIMA_TONO, emocionPrincipal, objetoClave, OBJETOS_PORTADA, personajesDelPlan, tituloCorto, ZONA_CUADRICULA, type Caja, type DatosPortada } from "./portada";
+import { CAJA_PERSONAJE, COLORES_SERIE, colorDeEleccion, colorDeSerie, colorDeSerieDePlan, contraste, ELECCION_MARCA, eleccionColor, NOMBRES_COLOR_SERIE, seConfundeConRopa, CONTRASTE_MINIMO, datosPortada, disenoPortada, distanciaTono, DISTANCIA_MINIMA_TONO, emocionPrincipal, objetoClave, OBJETOS_PORTADA, personajesDelPlan, tituloCorto, ZONA_CUADRICULA, type Caja, type DatosPortada } from "./portada";
 import { PlanIlustradoSchema } from "../motor/validarPlan";
 import { proporciones } from "../kit/poses";
 import { COLORES_ROPA, TIPOS_PERSONAJE } from "../kit/catalogoKit";
@@ -62,13 +62,60 @@ describe("zona segura: todo lo importante dentro del recorte 3:4 del perfil", ()
 });
 
 describe("contraste >= 4,5:1 con cualquier color de serie o de marca", () => {
-  it("cada texto contra lo que tiene detrás (fondo, franja) y el número también contra el halo", () => {
+  it("cada texto contra lo que tiene detrás (fondo, franja); ninguno sobre el halo", () => {
     const casos: DatosPortada[] = [...COLORES_SERIE.map((color) => base({ serie: { nombre: "X", color, parte: 2 } })), ...MARCAS.map((colorMarca) => base({ serie: null, titulo: "Vendí todo en una hora", colorMarca }))];
     for (const datos of casos) {
       const d = disenoPortada(datos);
       for (const t of d.textos) expect(contraste(t.color, t.sobre), `${t.rol} ${t.color}/${t.sobre}`).toBeGreaterThanOrEqual(CONTRASTE_MINIMO);
-      expect(contraste("#FFFFFF", d.halo.color)).toBeGreaterThanOrEqual(CONTRASTE_MINIMO);
+      // Ningún texto se apoya en el halo (el subtítulo va sobre su franja).
+      for (const t of d.textos) if (t.rol !== "subtitulo") expect(t.caja.y + t.caja.alto, t.rol).toBeLessThanOrEqual(d.halo.cy - d.halo.r);
     }
+  });
+  it("los 10 colores que se pueden elegir (automático, los 8 de serie y la marca), en serie y en reel suelto, con cualquier marca", () => {
+    const opciones = [null, ...COLORES_SERIE, ELECCION_MARCA] as const;
+    expect(opciones).toHaveLength(10);
+    for (const colorMarca of MARCAS)
+      for (const eleccion of opciones) {
+        const serie = { nombre: "Los ahorros de mamá", color: colorDeSerieDePlan("Los ahorros de mamá", colorMarca, null, "s", eleccion), parte: 2 };
+        for (const datos of [base({ serie, colorMarca }), base({ serie: null, titulo: "Vendí todo en una hora", colorMarca, color: colorDeEleccion(eleccion, colorMarca) })]) {
+          const d = disenoPortada(datos);
+          const caso = `${eleccion ?? "auto"} / marca ${colorMarca} / ${datos.serie ? "serie" : "suelto"}`;
+          expect(d.textos.length, caso).toBeGreaterThan(0);
+          for (const t of d.textos) expect(contraste(t.color, t.sobre), `${caso}: ${t.rol} ${t.color}/${t.sobre}`).toBeGreaterThanOrEqual(CONTRASTE_MINIMO);
+          if (d.franja) expect(contraste(d.franja.color, d.fondo), `${caso}: la franja se distingue`).toBeGreaterThan(1.1);
+          // El color elegido se respeta (solo se toca si ni blanco ni tinta alcanzan).
+          if (eleccion && eleccion !== ELECCION_MARCA) expect(d.fondo, caso).toBe(eleccion);
+        }
+      }
+  });
+  it("fondos claros: el texto pasa a tinta oscura en vez de oscurecer el color elegido", () => {
+    const d = disenoPortada(base({ serie: { nombre: "X", color: "#F2C230", parte: 1 } }));
+    expect(d.fondo).toBe("#F2C230");
+    expect(d.textos.find((t) => t.rol === "numero")!.color).not.toBe("#FFFFFF");
+    expect(d.textos.find((t) => t.rol === "numero")!.sombra).toBe(false);
+  });
+});
+
+describe("color elegido", () => {
+  it("solo acepta automático, la marca o uno de los 8 de serie", () => {
+    expect(eleccionColor("marca")).toBe("marca");
+    expect(eleccionColor("#b0303f")).toBe("#B0303F");
+    expect(eleccionColor("#123456")).toBeNull();
+    expect(eleccionColor("")).toBeNull();
+    expect(Object.keys(NOMBRES_COLOR_SERIE).sort()).toEqual([...COLORES_SERIE].sort());
+    expect(colorDeEleccion("marca", "#E86A9A")).toBe("#E86A9A");
+    expect(colorDeEleccion(null, "#E86A9A")).toBeNull();
+  });
+  it("serie: el elegido manda sobre el automático, aunque cambie el nombre", () => {
+    expect(colorDeSerieDePlan("Los ahorros de mamá", "#534AB7", null, "s", "#2C6E49")).toBe("#2C6E49");
+    expect(colorDeSerieDePlan("Otro nombre", "#534AB7", null, "s", "#2C6E49")).toBe("#2C6E49");
+    expect(colorDeSerieDePlan("X", "#E86A9A", null, "s", "marca")).toBe("#E86A9A");
+  });
+  it("aviso suave si el fondo se confunde con la ropa del personaje (sin cambiar la elección)", () => {
+    const d = disenoPortada(base({ serie: { nombre: "X", color: COLORES_ROPA.turquesa, parte: 1 } }));
+    expect(d.avisoRopa).toBe(true);
+    expect(seConfundeConRopa("#6B2FA0", mama)).toBe(false);
+    expect(disenoPortada(base()).avisoRopa).toBe(false);
   });
 });
 
