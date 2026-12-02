@@ -44,7 +44,10 @@ export function conIlustracionesVigentes(plan: PlanIlustrado, narraciones: { id:
 // código (kit/elenco.ts). faltantes: lo que la narración nombra y el kit no
 // tiene (se registra para agregarlo en las próximas tandas).
 export type FaltanteKit = { escena_id: string; elemento: string };
-export type PlanIlustrado = { frases: FrasePlan[]; composiciones?: ComposicionKit[]; variedad?: Variedad; opciones?: OpcionesCartel; escenario?: EscenarioPlan; ilustracionesIA?: IlustracionIA[]; elenco?: Elenco; faltantes?: FaltanteKit[] };
+// portada: lo que propone la IA para la portada (título de 3-5 palabras y
+// subtítulo de intriga del capítulo). Opcional: la portada se arma igual.
+export type PortadaPlan = { titulo?: string; subtitulo?: string };
+export type PlanIlustrado = { frases: FrasePlan[]; portada?: PortadaPlan; composiciones?: ComposicionKit[]; variedad?: Variedad; opciones?: OpcionesCartel; escenario?: EscenarioPlan; ilustracionesIA?: IlustracionIA[]; elenco?: Elenco; faltantes?: FaltanteKit[] };
 
 // Una acción ya con su cuadro global.
 export type Disparo = AccionPlan & { cuadro: number; frase: string; inicioFrase: number };

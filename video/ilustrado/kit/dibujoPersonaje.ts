@@ -356,7 +356,7 @@ export function svgAntebrazo(a: AspectoPersonaje, mano: FormaMano): ParteSvg {
 // Cabeza y hombros del personaje tal cual se dibuja en los reels: las
 // mismas partes (pelo de atrás, cuerpo, brazos en reposo, cabeza y cara
 // sonriente) en un solo SVG cuadrado.
-export function svgRetrato(a: AspectoPersonaje): string {
+export function svgRetrato(a: AspectoPersonaje, cara: Cara = "feliz"): string {
   const p = proporciones(a.tipo);
   const interior = (parte: ParteSvg | null) => (parte ? parte.svg : "");
   const brazo = svgBrazo(a);
@@ -367,5 +367,5 @@ export function svgRetrato(a: AspectoPersonaje): string {
   const tope = p.cabeza.cy - p.cabeza.ry - 70;
   const lado = p.torso.y0 + 190 - tope;
   const x0 = p.cx - lado / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}" viewBox="${x0} ${tope} ${lado} ${lado}">${interior(svgPeloAtras(a))}${interior(svgCuerpo(a))}${brazos}${interior(svgCabeza(a))}${interior(svgRasgos(a, "feliz", "abiertos"))}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}" viewBox="${x0} ${tope} ${lado} ${lado}">${interior(svgPeloAtras(a))}${interior(svgCuerpo(a))}${brazos}${interior(svgCabeza(a))}${interior(svgRasgos(a, cara, "abiertos"))}</svg>`;
 }

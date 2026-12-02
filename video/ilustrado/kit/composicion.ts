@@ -2,6 +2,7 @@
 // cada personaje y objeto, qué recuadro declara cada uno para la cámara
 // (lo nombrado ocupa >= 50 % de la pantalla), qué acciones tiene y qué se
 // ve (para el control de calidad por visión).
+import { ANILLO, COLLAR, PIEDRA_PRECIOSA, PULSERA } from "./dibujoJoyas";
 import type { Rect } from "../motor/geometria";
 import {
   COLORES_ROPA,
@@ -160,6 +161,11 @@ const TAM_BASE: Record<TipoObjeto, { ancho: number; alto: number }> = {
   billetera: BILLETERA,
   caja_registradora: CAJA_REGISTRADORA,
   caneca: CANECA,
+  // Joyas: en el mundo se ven un poco más grandes que en la vida real (si no, no se leen).
+  anillo: { ancho: ANILLO.ancho * 1.1, alto: ANILLO.alto * 1.1 },
+  collar: COLLAR,
+  pulsera: PULSERA,
+  piedra_preciosa: PIEDRA_PRECIOSA,
 };
 function tamObjeto(o: ObjetoKit, plano: "frente" | "fondo" = o.plano): { ancho: number; alto: number } {
   const t = TAM_BASE[o.tipo];

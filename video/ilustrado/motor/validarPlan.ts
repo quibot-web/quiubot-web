@@ -7,6 +7,7 @@
 // respuestas del chat): el esquema es estricto y rechaza cualquier campo
 // extra. La única cadena libre es "metafora", que NUNCA se dibuja: es la
 // explicación de la IA cuando el concepto no está en el catálogo.
+import { tituloCorto } from "../portada/titulo";
 import { z } from "zod";
 import { normalizarEmocion } from "../efectos/emociones";
 import { ElencoSchema, ID_PROTA } from "../kit/elenco";
@@ -54,6 +55,8 @@ export const PlanIlustradoSchema = z
           .strict()
       )
       .min(1),
+    // Portada (la IA propone; si se pasa de largo se recorta, nunca invalida el plan).
+    portada: z.object({ titulo: z.string().max(200).transform(tituloCorto).optional(), subtitulo: z.string().max(200).transform(tituloCorto).optional() }).strip().optional(),
     // Elenco fijo (lo pone el código) y lo que falta en el kit (lo anota la IA).
     elenco: ElencoSchema.optional(),
     faltantes: z.array(z.object({ escena_id: z.string(), elemento: z.string().trim().min(2).max(60) }).strict()).max(12).optional(),

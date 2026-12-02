@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, use } from "react";
 import TarjetaIlustracionesIA from "../TarjetaIlustracionesIA";
+import TarjetaPortada from "../TarjetaPortada";
 import { ILUSTRACIONES_IA_ACTIVAS } from "@/app/lib/ilustracionIA/config";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -602,6 +603,9 @@ export default function RevisionPiezaPage({ params }: { params: Promise<{ id: st
 
               {/* Ilustraciones con IA: solo reels con plan ilustrado (cuentas de la lista). */}
               {ILUSTRACIONES_IA_ACTIVAS && guion.ilustrado && pieza.estado === "borrador" && <TarjetaIlustracionesIA piezaId={id} onGuion={setGuion} />}
+
+              {/* Portada automática: solo reels con plan ilustrado (cuentas de la lista; la ruta responde 403 a las demás). */}
+              {guion.ilustrado && <TarjetaPortada piezaId={id} guion={guion} />}
 
               <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
                 <button type="button" onClick={guardarCambios} disabled={guardando} style={botonSecundario}>

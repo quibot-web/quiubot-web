@@ -2,6 +2,7 @@
 // convierten a PNG una sola vez al precargar (en el navegador). El render
 // solo dibuja <img> con transformaciones: barato y sin serializar SVG por
 // cuadro (meta <= 5 s de render por segundo de video).
+import { svgAnillo, svgCollar, svgPiedraPreciosa, svgPulsera } from "./dibujoJoyas";
 import { EXPRESIONES, MOTIVOS_DIBUJO, type MotivoDibujo, type TipoObjeto } from "./catalogoKit";
 import { svgBolsa, svgCaja, svgCarro, svgCelular, svgFondo, svgHelado, svgHojaPuerta, svgMesa, svgMesaRopa, svgPerchero, svgMostrador, svgMoto, svgTorta, svgVitrina } from "./dibujoLugares";
 import { svgAntebrazo, svgBrazo, svgCabeza, svgCuerpo, svgPeloAtras, svgPierna, svgRasgos, type AspectoPersonaje, type Cara, type Ojos, type ParteSvg } from "./dibujoPersonaje";
@@ -88,7 +89,15 @@ const SVG_OBJETO: Partial<Record<TipoObjeto, () => ParteSvg>> = {
   billetera: svgBilletera,
   caja_registradora: svgCajaRegistradora,
   caneca: svgCaneca,
+  anillo: svgAnillo,
+  collar: svgCollar,
+  pulsera: svgPulsera,
+  piedra_preciosa: svgPiedraPreciosa,
 };
+// El dibujo de un objeto suelto (la portada lo usa como objeto clave).
+export function svgDeObjeto(tipo: TipoObjeto): ParteSvg | null {
+  return SVG_OBJETO[tipo]?.() ?? null;
+}
 // Lo que cada objeto necesita además de su dibujo.
 const EXTRAS_OBJETO: Partial<Record<TipoObjeto, Record<string, () => ParteSvg>>> = {
   horno: { horno_luz: svgHornoLuz },

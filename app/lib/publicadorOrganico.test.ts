@@ -116,6 +116,8 @@ let meta: {
   permalink: RespuestaMeta;
 };
 const llamadasMeta: { url: string; body?: unknown }[] = [];
+// Respuestas en orden para crear contenedores (si está vacía, meta.crear).
+let crearEnOrden: RespuestaMeta[] = [];
 
 function responder(r: RespuestaMeta) {
   if (typeof r === "function") r();
@@ -129,7 +131,7 @@ const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   if (url.includes("/media_publish")) return responder(meta.publicar);
   if (url.includes("fields=status_code")) return responder(meta.estado);
   if (url.includes("fields=permalink")) return responder(meta.permalink);
-  if (url.endsWith("/media")) return responder(meta.crear);
+  if (url.endsWith("/media")) return responder(crearEnOrden.shift() ?? meta.crear);
   if (url.includes("instagram_business_account")) return responder(meta.cuenta);
   if (url.includes("/me/accounts")) return responder({ body: { data: [] } });
   throw new Error(`fetch no mockeado: ${url}`);
@@ -190,6 +192,7 @@ beforeEach(() => {
   rpcFalla = false;
   rpcSinFiltros = false;
   llamadasMeta.length = 0;
+  crearEnOrden = [];
   registrarErrorMock.mockClear();
   meta = {
     cuenta: { body: { instagram_business_account: { id: "ig1", username: "marca" } } },
@@ -585,5 +588,73 @@ describe("cliente sin Meta conectada (nunca la conectó o usó 'Desconectar Meta
     expect(r.enPausaPorMeta).toBe(1);
     expect(piezaDb("p1").estado).toBe("lista");
     expect(llamadasMeta).toEqual([]);
+  });
+});
+
+describe("portada propia del reel (cover_url)", () => {
+  const PORTADA = "https://res.cloudinary.com/demo/image/upload/v1/quiubot_portadas/portada_p1.jpg";
+  const creaciones = () => llamadasMeta.filter((l) => l.url.endsWith("/media")).map((l) => l.body as Record<string, unknown>);
+
+  it("con portada: el contenedor REELS lleva cover_url; sin portada, no lleva el parámetro", async () => {
+    tablas.publicaciones_organicas.push(pieza({ portada_url: PORTADA }), pieza({ id: "p2" }));
+    await reclamarYCrearContenedores();
+    const [conPortada, sinPortada] = creaciones();
+    expect(conPortada).toMatchObject({ media_type: "REELS", cover_url: PORTADA });
+    expect(sinPortada).not.toHaveProperty("cover_url");
+    expect(sinPortada).not.toHaveProperty("thumb_offset");
+  });
+
+  it("Instagram rechaza el contenedor con portada: se crea otro sin portada, la pieza sigue y queda marcada", async () => {
+    crearEnOrden = [{ status: 400, body: { error: { code: 100, message: "Invalid cover_url" } } }, { body: { id: "cont2" } }];
+    tablas.publicaciones_organicas.push(pieza({ portada_url: PORTADA }));
+    const r = await reclamarYCrearContenedores();
+    expect(r.contenedores).toBe(1);
+    const [primero, segundo] = creaciones();
+    expect(primero).toHaveProperty("cover_url", PORTADA);
+    expect(segundo).not.toHaveProperty("cover_url");
+    expect(piezaDb()).toMatchObject({ estado: "procesando", ig_container_id: "cont2", portada_omitida: true });
+    expect(registrarErrorMock).toHaveBeenCalledWith(expect.objectContaining({ paso: "portada_rechazada", detalleTecnico: expect.stringContaining("cover_url") }));
+  });
+
+  it("si sin portada también falla, es el error de siempre (el video es el problema)", async () => {
+    crearEnOrden = [{ status: 400, body: { error: { code: 100, message: "uno" } } }, { status: 400, body: { error: { code: 100, message: "dos" } } }];
+    tablas.publicaciones_organicas.push(pieza({ portada_url: PORTADA }));
+    await reclamarYCrearContenedores();
+    expect(creaciones()).toHaveLength(2);
+    expect(piezaDb()).toMatchObject({ estado: "error", tipo_error: "meta_rechazo" });
+  });
+
+  it("error pasajero o de permisos: no se quita la portada (no es culpa de ella)", async () => {
+    meta.crear = { status: 500, body: { error: { code: 2, message: "temporal" } } };
+    tablas.publicaciones_organicas.push(pieza({ portada_url: PORTADA }));
+    await reclamarYCrearContenedores();
+    expect(creaciones()).toHaveLength(1);
+    expect(piezaDb()).toMatchObject({ estado: "lista" });
+    expect(piezaDb().portada_omitida).toBeUndefined();
+  });
+
+  it("una portada ya rechazada no se vuelve a mandar", async () => {
+    tablas.publicaciones_organicas.push(pieza({ portada_url: PORTADA, portada_omitida: true }));
+    await reclamarYCrearContenedores();
+    expect(creaciones()[0]).not.toHaveProperty("cover_url");
+  });
+
+  it("el contenedor con portada queda en ERROR: se rehace sin portada y se publica en la vuelta siguiente; si vuelve a fallar, error", async () => {
+    meta.estado = { body: { status_code: "ERROR" } };
+    meta.crear = { body: { id: "cont2" } };
+    tablas.publicaciones_organicas.push(pieza({ estado: "procesando", ig_container_id: "cont1", portada_url: PORTADA }));
+    const r = await procesarContenedores();
+    expect(r.esperando).toBe(1);
+    expect(creaciones()[0]).not.toHaveProperty("cover_url");
+    expect(piezaDb()).toMatchObject({ estado: "procesando", ig_container_id: "cont2", portada_omitida: true });
+    expect(llamadasMeta.some((l) => l.url.includes("/media_publish"))).toBe(false);
+    // Vuelta siguiente: el nuevo también falla -> error de siempre (sin tercer intento).
+    await procesarContenedores();
+    expect(piezaDb()).toMatchObject({ estado: "error", tipo_error: "meta_rechazo" });
+    expect(creaciones()).toHaveLength(1);
+    // Y si en cambio queda listo, se publica normal.
+    tablas.publicaciones_organicas.push(pieza({ id: "p3", estado: "procesando", ig_container_id: "cont3", portada_url: PORTADA, portada_omitida: true }));
+    meta.estado = { body: { status_code: "FINISHED" } };
+    expect((await procesarContenedores()).publicadas).toBe(1);
   });
 });

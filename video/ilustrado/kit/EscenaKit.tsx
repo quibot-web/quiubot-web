@@ -4,6 +4,7 @@
 // lo que pasa, y los objetos aparecen, destacan o vuelan al hueco de la
 // cartelera según las acciones amarradas a las palabras (d).
 /* eslint-disable @next/next/no-img-element -- dibujos del video, no páginas */
+import { ANILLO, COLLAR, PIEDRA_PRECIOSA, PULSERA } from "./dibujoJoyas";
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useDelayRender } from "remotion";
 import { rampa, latido, primero } from "../motor/animacion";
@@ -453,6 +454,10 @@ const FORMA_EN_MANO = {
   billetes: { ...BILLETES, ax: 0.5, ay: 0.5, k: 0.9 },
   monedas: { ...MONEDAS, ax: 0.5, ay: 0.64, k: 0.8 },
   billetera: { ...BILLETERA, ax: 0.5, ay: 0.5, k: 0.85 },
+  anillo: { ...ANILLO, ax: 0.5, ay: 0.66, k: 0.9 },
+  collar: { ...COLLAR, ax: 0.5, ay: 0.12, k: 0.85 },
+  pulsera: { ...PULSERA, ax: 0.5, ay: 0.5, k: 0.85 },
+  piedra_preciosa: { ...PIEDRA_PRECIOSA, ax: 0.5, ay: 0.55, k: 0.8 },
 } as const;
 type DeMano = keyof typeof FORMA_EN_MANO;
 const esDeMano = (t: string): t is DeMano => t in FORMA_EN_MANO;

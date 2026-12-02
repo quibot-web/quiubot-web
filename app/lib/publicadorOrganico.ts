@@ -49,8 +49,23 @@ const MENSAJE_RECHAZO_META = "Instagram no aceptó el video. Revísalo antes de 
 
 type PiezaPublicador = Pick<
   PublicacionOrganica,
-  "id" | "user_id" | "plataforma" | "guion" | "caption" | "hashtags" | "url_video" | "control_calidad" | "ig_container_id" | "intentos" | "programada_para"
+  "id" | "user_id" | "plataforma" | "guion" | "caption" | "hashtags" | "url_video" | "control_calidad" | "ig_container_id" | "intentos" | "programada_para" | "portada_url" | "portada_omitida"
 >;
+
+// Portada propia (reel ilustrado): solo si existe y Instagram no la rechazó antes.
+export function portadaParaInstagram(pieza: Pick<PublicacionOrganica, "portada_url" | "portada_omitida">): string | null {
+  return pieza.portada_url && !pieza.portada_omitida ? pieza.portada_url : null;
+}
+
+// Instagram rechazó el contenedor CON portada (no por permisos, cupo ni
+// un error pasajero): se reintenta sin portada (la de por defecto) y la
+// pieza queda marcada para no volver a intentarlo con esa portada.
+const esRechazoReintentableSinPortada = (tipo: string | undefined) => tipo === "rechazo";
+
+async function marcarPortadaOmitida(piezaId: string, userId: string, email: string | null, detalle: string) {
+  await supabaseAdmin.from("publicaciones_organicas").update({ portada_omitida: true, actualizado_en: new Date().toISOString() }).eq("id", piezaId);
+  await registrarError({ origen: "publicador_organico", userId, email, paso: "portada_rechazada", errorMensaje: "Instagram no aceptó la portada; el reel sigue con la portada por defecto.", detalleTecnico: detalle });
+}
 
 type UsuarioMeta = {
   id: string;
@@ -417,12 +432,14 @@ export async function avisarListasBloqueadas(ahora = new Date()): Promise<number
 export async function procesarContenedores(): Promise<{ publicadas: number; conError: number; esperando: number }> {
   const { data } = await supabaseAdmin
     .from("publicaciones_organicas")
-    .select("id, user_id, ig_container_id")
+    // "*": también la portada y lo necesario para rehacer el contenedor
+    // sin ella (sin nombrar columnas que pueden no existir todavía).
+    .select("*")
     .eq("estado", "procesando")
     .not("ig_container_id", "is", null)
     .order("programada_para", { ascending: true })
     .limit(LIMITE_POR_CORRIDA);
-  const piezas = (data ?? []) as Pick<PiezaPublicador, "id" | "user_id" | "ig_container_id">[];
+  const piezas = (data ?? []) as PiezaPublicador[];
   const usuarios = await cargarUsuarios(piezas.map((p) => p.user_id));
   const resolverIg = crearResolverInstagram();
   const resumen = { publicadas: 0, conError: 0, esperando: 0 };
@@ -447,6 +464,27 @@ export async function procesarContenedores(): Promise<{ publicadas: number; conE
       continue;
     }
 
+    // El contenedor CON portada falló al procesarse: un intento más sin
+    // portada (la de por defecto). Si eso también falla, error de siempre.
+    if (estado.status_code === "ERROR" && portadaParaInstagram(pieza) && pieza.url_video) {
+      const ig = await resolverIg(usuario);
+      if (!("error" in ig)) {
+        const nuevo = await crearContenedorInstagram({ igUserId: ig.igUserId, accessToken: usuario.meta_access_token, videoUrl: urlVideoCompatible(pieza.url_video, ANCHO_VIDEO_INSTAGRAM), caption: captionParaInstagram(pieza.caption, pieza.hashtags), omitirRevisionCupo: true });
+        if (!("error" in nuevo)) {
+          const { data: cambiada } = await supabaseAdmin
+            .from("publicaciones_organicas")
+            .update({ ig_container_id: nuevo.container_id, portada_omitida: true, actualizado_en: new Date().toISOString() })
+            .eq("id", pieza.id)
+            .eq("estado", "procesando")
+            .select("id");
+          if (cambiada?.length) {
+            await registrarError({ origen: "publicador_organico", userId: pieza.user_id, email, paso: "portada_rechazada", errorMensaje: "Instagram no procesó el reel con la portada; se reintenta con la portada por defecto.", detalleTecnico: `container=${pieza.ig_container_id}` });
+            resumen.esperando++;
+            continue;
+          }
+        }
+      }
+    }
     if (estado.status_code === "ERROR" || estado.status_code === "EXPIRED") {
       if (await marcarError({ pieza, estadoEsperado: "procesando", tipoError: "meta_rechazo", mensaje: MENSAJE_RECHAZO_META, email, paso: "contenedor_" + estado.status_code.toLowerCase() })) resumen.conError++;
       continue;
@@ -604,13 +642,20 @@ export async function reclamarYCrearContenedores(): Promise<{ reclamadas: number
       continue;
     }
 
-    const contenedor = await crearContenedorInstagram({
+    const datosContenedor = {
       igUserId: ig.igUserId,
       accessToken: usuario.meta_access_token,
       videoUrl: urlVideoCompatible(pieza.url_video, ANCHO_VIDEO_INSTAGRAM),
       caption: captionParaInstagram(pieza.caption, pieza.hashtags),
       omitirRevisionCupo: true,
-    });
+    };
+    const portada = portadaParaInstagram(pieza);
+    let contenedor = await crearContenedorInstagram({ ...datosContenedor, coverUrl: portada });
+    if ("error" in contenedor && portada && esRechazoReintentableSinPortada(contenedor.tipo)) {
+      const sinPortada = await crearContenedorInstagram(datosContenedor);
+      if (!("error" in sinPortada)) await marcarPortadaOmitida(pieza.id, pieza.user_id, email, contenedor.detalle ?? contenedor.error);
+      contenedor = sinPortada;
+    }
 
     if ("error" in contenedor) {
       if (contenedor.tipo === "transitorio" || contenedor.tipo === "cupo") {

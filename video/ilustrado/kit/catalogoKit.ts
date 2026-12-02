@@ -119,6 +119,8 @@ export const TIPOS_OBJETO = [
   "cartelera", "dibujo", "dulces", "pupitre", "torta", "helado", "caja", "bolsa", "celular", "moto", "carro", "mostrador", "vitrina", "mesa", "perchero", "mesa_ropa",
   // Tanda 3 (30 nov 2026): pastelería, belleza, influencer, dinero y caneca.
   "vitrina_postres", "horno", "postre", "crema", "labial", "tocador", "aro_de_luz", "tripode", "billetes", "monedas", "billetera", "caja_registradora", "caneca",
+  // Tanda joyería (2 dic 2026).
+  "anillo", "collar", "pulsera", "piedra_preciosa",
 ] as const;
 export type TipoObjeto = (typeof TIPOS_OBJETO)[number];
 export const NOMBRE_OBJETO: Record<TipoObjeto, string> = {
@@ -151,6 +153,10 @@ export const NOMBRE_OBJETO: Record<TipoObjeto, string> = {
   billetera: "una billetera abierta (vacía)",
   caja_registradora: "una caja registradora",
   caneca: "una caneca de basura",
+  anillo: "un anillo de oro con una piedra",
+  collar: "un collar de oro con un dije de esmeralda",
+  pulsera: "una pulsera (manilla) de cuentas de colores",
+  piedra_preciosa: "una piedra preciosa (esmeralda o diamante)",
 };
 // Muebles: van en el piso; encima ("sobre") se pueden poner cosas, y en la
 // mesa y el pupitre alguien se puede sentar.
@@ -159,7 +165,7 @@ export const MUEBLES = ["pupitre", "mostrador", "vitrina", "mesa"] as const sati
 export const CON_SUPERFICIE = ["mostrador", "vitrina", "mesa", "tocador"] as const satisfies readonly TipoObjeto[];
 export const PARA_SENTARSE = ["pupitre", "mesa"] as const satisfies readonly TipoObjeto[];
 // Lo que alguien puede tener en la mano o poner sobre un mueble.
-export const DE_MANO = ["dibujo", "dulces", "torta", "helado", "caja", "bolsa", "celular", "postre", "crema", "labial", "billetes", "monedas", "billetera"] as const satisfies readonly TipoObjeto[];
+export const DE_MANO = ["dibujo", "dulces", "torta", "helado", "caja", "bolsa", "celular", "postre", "crema", "labial", "billetes", "monedas", "billetera", "anillo", "collar", "pulsera", "piedra_preciosa"] as const satisfies readonly TipoObjeto[];
 // Van encima de un mueble, nunca en la mano (pesan o son fijos).
 export const SOLO_SOBRE = ["caja_registradora"] as const satisfies readonly TipoObjeto[];
 // De pie en el piso (no son muebles: nada va encima).
@@ -248,6 +254,10 @@ export const VERBOS_OBJETO: Record<TipoObjeto, Record<string, string>> = {
   billetera: { aparece: "aparece la billetera", destaca: "la billetera brilla", se_sacude: "la billetera se sacude: está vacía" },
   caja_registradora: { se_abre: "se abre el cajón de la caja registradora", destaca: "la caja registradora brilla" },
   caneca: { destaca: "la caneca de basura brilla" },
+  anillo: { aparece: "aparece el anillo", destaca: "el anillo brilla" },
+  collar: { aparece: "aparece el collar", destaca: "el collar brilla" },
+  pulsera: { aparece: "aparece la pulsera", destaca: "la pulsera brilla" },
+  piedra_preciosa: { aparece: "aparece la piedra preciosa", destaca: "la piedra preciosa brilla" },
   torta: { aparece: "aparece la torta", destaca: "la torta brilla", a_la_basura: "la torta vuela a la caneca de basura (tiene que haber una caneca)" },
 };
 

@@ -68,6 +68,13 @@ export interface PublicacionOrganica {
   continua_de_id: string | null;
   creado_en: string;
   actualizado_en: string;
+  // Portada automática del reel ilustrado (docs/sql/portadas_reels.sql).
+  // Opcionales: las piezas sin portada se publican con la de Instagram.
+  portada_url?: string | null;
+  portada_titulo?: string | null;
+  portada_subtitulo?: string | null;
+  portada_personaje?: string | null;
+  portada_omitida?: boolean | null;
 }
 
 // Mismo nombre de columna real en publicaciones_organicas, en el mismo
@@ -113,6 +120,11 @@ export const COLUMNAS_PUBLICACIONES_ORGANICAS = [
   "continua_de_id",
   "creado_en",
   "actualizado_en",
+  "portada_url",
+  "portada_titulo",
+  "portada_subtitulo",
+  "portada_personaje",
+  "portada_omitida",
 ] as const;
 
 type _ClaveColumna = (typeof COLUMNAS_PUBLICACIONES_ORGANICAS)[number];

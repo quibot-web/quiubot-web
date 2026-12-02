@@ -67,7 +67,7 @@ ${METAFORAS.map((m) => `- ${m}`).join("\n")}
 NARRACIÓN (cada palabra con su número entre corchetes, por frase):
 ${frases}
 
-EMOCIÓN: cada frase lleva "emocion", una de: tension (algo está por pasar, un plazo, una espera), tristeza (pérdida, decepción), golpe (sorpresa o mala noticia de repente), angustia (miedo, no alcanza, desesperación), alivio (se resuelve, respira), alegria (celebra, vende, logra algo), neutra (cuenta sin emoción fuerte). Elige la que siente quien escucha en ESA frase; ante la duda, neutra. Solo marcas la emoción: los efectos los pone el código.
+EMOCIÓN: cada frase lleva "emocion", una de: tension (algo está por pasar, un plazo, una espera), tristeza (pérdida, decepción), golpe (sorpresa o mala noticia de repente), angustia (miedo, no alcanza, desesperación), alivio (se resuelve, respira), alegria (celebra, vende, logra algo), neutra (cuenta sin emoción fuerte). Elige la que siente quien escucha en ESA frase; ante la duda, neutra. Solo marcas la emoción: los efectos los pone el código.\nPORTADA: agrega "portada": {"titulo": "...", "subtitulo": "..."}. titulo: 3 a 5 palabras con el nombre de la historia (si es una serie, el nombre de la serie, igual en todas las partes), sin "Parte". subtitulo: 3 a 5 palabras de intriga de ESTE capítulo, sin contar el final (ej. "El anillo de la abuela"). Sin emojis ni signos raros.
 
 REGLAS
 1. Una entrada por frase, en el mismo orden, con su "escena_id".
@@ -90,8 +90,8 @@ REGLAS
 RESPONDE SOLO este JSON:
 ${
     opciones.conKit
-      ? `{"composiciones":[ /* opcional: solo si usas el kit */ ],"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1},{"escena":"k_salon","accion":"profesora.senala","palabra":6,"objetivo":"dibujo_nina"}],"emocion":"neutra","metafora":"opcional"}]}`
-      : `{"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1}],"emocion":"neutra","metafora":"opcional"}]}`
+      ? `{"composiciones":[ /* opcional: solo si usas el kit */ ],"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1},{"escena":"k_salon","accion":"profesora.senala","palabra":6,"objetivo":"dibujo_nina"}],"emocion":"neutra","metafora":"opcional"}],"portada":{"titulo":"Los ahorros de mamá","subtitulo":"El anillo de la abuela"}}`
+      : `{"frases":[{"escena_id":"e1","acciones":[{"escena":"feed","accion":"aparece_anuncio","palabra":1}],"emocion":"neutra","metafora":"opcional"}],"portada":{"titulo":"Los ahorros de mamá","subtitulo":"El anillo de la abuela"}}`
   }${
     erroresPrevios && erroresPrevios.length > 0 ? `\n\nTU RESPUESTA ANTERIOR TUVO ESTOS PROBLEMAS, CORRÍGELOS:\n${erroresPrevios.map((e) => `- ${e}`).join("\n")}` : ""
   }`;
@@ -119,7 +119,7 @@ ${METAFORAS_KIT.map((m) => `- ${m}`).join("\n")}
 NARRACIÓN (cada palabra con su número entre corchetes, por frase):
 ${frases}
 
-EMOCIÓN: cada frase lleva "emocion", una de: tension (algo está por pasar, un plazo, una espera), tristeza (pérdida, decepción), golpe (sorpresa o mala noticia de repente), angustia (miedo, no alcanza, desesperación), alivio (se resuelve, respira), alegria (celebra, vende, logra algo), neutra (cuenta sin emoción fuerte). Elige la que siente quien escucha en ESA frase; ante la duda, neutra. Solo marcas la emoción: los efectos los pone el código.
+EMOCIÓN: cada frase lleva "emocion", una de: tension (algo está por pasar, un plazo, una espera), tristeza (pérdida, decepción), golpe (sorpresa o mala noticia de repente), angustia (miedo, no alcanza, desesperación), alivio (se resuelve, respira), alegria (celebra, vende, logra algo), neutra (cuenta sin emoción fuerte). Elige la que siente quien escucha en ESA frase; ante la duda, neutra. Solo marcas la emoción: los efectos los pone el código.\nPORTADA: agrega "portada": {"titulo": "...", "subtitulo": "..."}. titulo: 3 a 5 palabras con el nombre de la historia (si es una serie, el nombre de la serie, igual en todas las partes), sin "Parte". subtitulo: 3 a 5 palabras de intriga de ESTE capítulo, sin contar el final (ej. "El anillo de la abuela"). Sin emojis ni signos raros.
 
 REGLAS
 1. Una entrada por frase, en el mismo orden, con su "escena_id".
@@ -141,7 +141,7 @@ REGLAS
   }
 
 RESPONDE SOLO este JSON:
-{"composiciones":[{"id":"k_tienda","fondo":"tienda","personajes":[{"id":"prota","tipo":"emprendedora","posicion":"centro","pose":"parado","expresion":"normal"}],"objetos":[]}],"frases":[{"escena_id":"e1","acciones":[{"escena":"k_tienda","accion":"prota.acomoda","palabra":1}],"emocion":"tension"}],"faltantes":[]}${
+{"composiciones":[{"id":"k_tienda","fondo":"tienda","personajes":[{"id":"prota","tipo":"emprendedora","posicion":"centro","pose":"parado","expresion":"normal"}],"objetos":[]}],"frases":[{"escena_id":"e1","acciones":[{"escena":"k_tienda","accion":"prota.acomoda","palabra":1}],"emocion":"tension"}],"portada":{"titulo":"La tienda vacía","subtitulo":"Nadie entra hoy"},"faltantes":[]}${
     erroresPrevios && erroresPrevios.length > 0 ? `\n\nTU RESPUESTA ANTERIOR TUVO ESTOS PROBLEMAS, CORRÍGELOS:\n${erroresPrevios.map((e) => `- ${e}`).join("\n")}` : ""
   }`;
 }

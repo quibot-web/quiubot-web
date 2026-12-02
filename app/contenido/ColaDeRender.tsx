@@ -334,6 +334,16 @@ export default function ColaDeRender({
           });
         }
 
+        // Portada automática (reel ilustrado, cuentas de la lista): se
+        // dibuja con el mismo kit y se sube ANTES del video (así el
+        // publicador nunca toma la pieza sin ella). Si falla, el reel sigue
+        // y se publica con la portada por defecto de Instagram.
+        if (ultimoFueIlustrado) {
+          const { generarYSubirPortada } = await import("./portadaCliente");
+          const portada = await generarYSubirPortada(pieza.id, guion);
+          if (!portada.ok) console.warn("Portada automática:", portada.error);
+        }
+
         actualizarEstado(pieza.id, { fase: "subiendo", progreso: 100 });
         // Por encima del límite de next.config (proxyClientMaxBodySize 25mb)
         // Next.js no rechaza: TRUNCA el video en silencio. Mejor no subirlo

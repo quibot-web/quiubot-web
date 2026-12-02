@@ -96,12 +96,18 @@ export async function crearContenedorInstagram({
   accessToken,
   videoUrl,
   caption,
+  coverUrl = null,
   omitirRevisionCupo = false,
 }: {
   igUserId: string;
   accessToken: string;
   videoUrl: string;
   caption: string;
+  // Portada propia del reel (JPEG público en Cloudinary): parámetro
+  // cover_url del contenedor REELS (documentación oficial de Graph API:
+  // si van cover_url y thumb_offset, Meta usa cover_url). Sin portada,
+  // Instagram elige un cuadro del video.
+  coverUrl?: string | null;
   // El publicador automático ya revisó el cupo él mismo antes de
   // llamar acá (necesita distinguir "cupo lleno" de un error real).
   omitirRevisionCupo?: boolean;
@@ -122,6 +128,7 @@ export async function crearContenedorInstagram({
         video_url: videoUrl,
         caption,
         share_to_feed: true,
+        ...(coverUrl ? { cover_url: coverUrl } : {}),
         access_token: accessToken,
       }),
     });
