@@ -94,12 +94,13 @@ const registrarErrorMock = vi.fn();
 vi.mock("@/lib/registrarError", () => ({ registrarError: (...args: unknown[]) => registrarErrorMock(...args) }));
 
 const { POST } = await import("./route");
+const { mp4DePrueba } = await import("@/app/lib/mp4DePrueba");
 
 const USUARIO_ADMIN = { id: "user-1", rol: "admin", cloudinary_name: "demo", cloudinary_key: "key", cloudinary_secret: "secret" };
 
-function reqConArchivo(): NextRequest {
+function reqConArchivo(bytes: Uint8Array = mp4DePrueba({ video: 30, audio: 30 })): NextRequest {
   const formData = new FormData();
-  formData.set("archivo", new File([new Uint8Array([1, 2, 3])], "spike.mp4", { type: "video/mp4" }));
+  formData.set("archivo", new File([bytes as unknown as BlobPart], "reel.mp4", { type: "video/mp4" }));
   return new NextRequest("http://localhost/api/contenido/pieza-1/video-listo", { method: "POST", body: formData });
 }
 
@@ -216,5 +217,18 @@ describe("POST /api/contenido/[id]/video-listo", () => {
     expect(res.status).toBe(409);
     expect(destroyMock).toHaveBeenCalledWith("reel-1", { resource_type: "video" });
     expect(updateQueTocaCampo("__insertAlbum")).toBeUndefined();
+  });
+
+  it("video más corto que el audio (o cortado): 422 con el motivo, no se sube a Cloudinary ni cambia la pieza", async () => {
+    const r = await POST(reqConArchivo(mp4DePrueba({ video: 20, audio: 36.6 })), contexto());
+    expect(r.status).toBe(422);
+    const d = await r.json();
+    expect(d).toMatchObject({ reintentable: false });
+    expect(d.error).toMatch(/llegó incompleto \(la imagen dura 20,0 s/);
+    expect(uploadMock).not.toHaveBeenCalled();
+    expect(updateQueTocaCampo("url_video")).toBeUndefined();
+    expect(registrarErrorMock).toHaveBeenCalledWith(expect.objectContaining({ paso: "duracion_video" }));
+    const entero = mp4DePrueba({ video: 30, audio: 30, mdat: 3000 });
+    expect((await POST(reqConArchivo(entero.slice(0, entero.length - 1000)), contexto())).status).toBe(422);
   });
 });

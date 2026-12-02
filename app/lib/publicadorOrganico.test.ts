@@ -3,6 +3,7 @@
 // memoria con los filtros que usa el publicador; Meta es un fetch
 // falso que responde según la URL.
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { urlVideoCompatible } from "./cloudinaryUrl";
 
 type Fila = Record<string, unknown>;
 let tablas: Record<string, Fila[]> = {};
@@ -104,6 +105,11 @@ vi.mock("@/lib/supabase", () => ({
 
 const registrarErrorMock = vi.fn();
 vi.mock("@/lib/registrarError", () => ({ registrarError: (...args: unknown[]) => registrarErrorMock(...args) }));
+// La versión para Instagram (versionInstagram.ts, con sus propias pruebas):
+// acá, lista y del largo esperado, salvo que la prueba diga otra cosa.
+const versionMock = vi.fn();
+vi.mock("@/app/lib/versionInstagram", () => ({ prepararVersionInstagram: (...a: unknown[]) => versionMock(...a) }));
+vi.mock("@/lib/crypto", () => ({ desencriptarSiHaceFalta: (x: string) => x }));
 
 // Meta falso.
 type RespuestaMeta = { status?: number; body: unknown } | (() => never);
@@ -179,6 +185,8 @@ const piezaDb = (id = "p1") => tablas.publicaciones_organicas.find((p) => p.id =
 const mensajes = () => tablas.mensajes_equipo ?? [];
 
 beforeEach(() => {
+  versionMock.mockReset();
+  versionMock.mockImplementation(async (p: { urlVideo: string; ancho: number }) => ({ ok: true, url: urlVideoCompatible(p.urlVideo, p.ancho), duracionS: 30 }));
   tablas = {
     usuarios: [{ id: "u1", email: "marca@quiubot.com", meta_page_id: "page1", meta_access_token: "tok", rol: "usuario", plan: "escala", activo: true, en_trial: false, trial_termina_en: null, fecha_vencimiento: enMin(60 * 24 * 20) }],
     publicaciones_organicas: [],
@@ -261,6 +269,24 @@ describe("reclamar → contenedor", () => {
       caption: "Hola\n\n#ventas #marketing",
       video_url: "https://res.cloudinary.com/demo/video/upload/f_mp4,vc_h264,ac_aac,q_auto,w_1080/v1/reel.mp4",
     });
+  });
+
+  it("la versión para Instagram más corta que el guion: NO se crea el contenedor, error 'video_incompleto' con el motivo", async () => {
+    versionMock.mockResolvedValue({ ok: false, definitivo: true, motivo: "la versión para Instagram dura 20,0 s y debería durar 36,6 s" });
+    tablas.publicaciones_organicas.push(pieza({ guion: { tiemposRender: [{ fin_s: 36.565 }] } }));
+    const r = await reclamarYCrearContenedores();
+    expect(r.conError).toBe(1);
+    expect(llamadasMeta.some((l) => l.url.endsWith("/ig1/media"))).toBe(false);
+    expect(piezaDb()).toMatchObject({ estado: "error", tipo_error: "video_incompleto", error: "No se publicó: la versión para Instagram dura 20,0 s y debería durar 36,6 s. Vuelve a renderizar el reel antes de programarlo." });
+    expect(versionMock).toHaveBeenCalledWith(expect.objectContaining({ esperadoS: 36.565, ancho: 1080, credenciales: null }));
+  });
+
+  it("Cloudinary no pudo preparar la versión (pasajero): vuelve a 'lista' sumando un intento, sin tocar Instagram", async () => {
+    versionMock.mockResolvedValue({ ok: false, definitivo: false, motivo: "Cloudinary no confirmó la duración de la versión para Instagram" });
+    tablas.publicaciones_organicas.push(pieza());
+    await reclamarYCrearContenedores();
+    expect(piezaDb()).toMatchObject({ estado: "lista", intentos: 1 });
+    expect(llamadasMeta.some((l) => l.url.endsWith("/ig1/media"))).toBe(false);
   });
 
   it("pieza programada en el futuro: no se toca", async () => {

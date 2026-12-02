@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { accesoContenido } from "@/app/lib/accesoContenido";
 import { desencriptarSiHaceFalta } from "@/lib/crypto";
 import { registrarError } from "@/lib/registrarError";
+import { duracionDeGuion, duracionesMp4, problemaDeDuracion } from "@/app/lib/duracionVideo";
 
 // El navegador de la marca ya renderizó el mp4 (@remotion/web-renderer,
 // ver docs/diseno/plan_contenido_organico.md sección 5) -- esta ruta es
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const { data: pieza } = await supabaseAdmin
     .from("publicaciones_organicas")
-    .select("id, estado, intentos")
+    .select("id, estado, intentos, guion")
     .eq("id", id)
     .eq("user_id", usuario.id)
     .maybeSingle();
@@ -53,6 +54,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Falta el archivo." }, { status: 400 });
   }
 
+  // 0) El mp4 llegó entero y sus pistas miden lo del guion (±0,3 s): si no,
+  // no se sube (2 dic 2026: un reel de 0:36 quedó de ~0:20 en Instagram).
+  // Sin duración en el guion: las dos pistas tienen que coincidir entre sí.
+  const bytesVideo = new Uint8Array(await archivo.arrayBuffer());
+  const pistas = duracionesMp4(bytesVideo);
+  const problemaPistas = problemaDeDuracion(pistas, duracionDeGuion(pieza.guion) ?? pistas.audio ?? 0);
+  if (problemaPistas) {
+    registrarError({ origen: "contenido_video_listo", userId: usuario.id, email: emailBusqueda, paso: "duracion_video", errorMensaje: "El video renderizado llegó incompleto.", detalleTecnico: `${problemaPistas} (video=${pistas.video}, audio=${pistas.audio}, truncado=${!!pistas.truncado})` });
+    return NextResponse.json({ error: `El video llegó incompleto (${problemaPistas}). Vuelve a renderizarlo.`, reintentable: false }, { status: 422 });
+  }
+
   const cloudinaryKeyDescifrada = desencriptarSiHaceFalta(usuario.cloudinary_key);
   const cloudinarySecretDescifrado = desencriptarSiHaceFalta(usuario.cloudinary_secret);
   cloudinary.config({
@@ -67,8 +79,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // a renderizar.
   let upload: { secure_url: string; public_id: string };
   try {
-    const bytes = await archivo.arrayBuffer();
-    const base64 = Buffer.from(bytes).toString("base64");
+    const base64 = Buffer.from(bytesVideo).toString("base64");
     const dataUri = `data:${archivo.type || "video/mp4"};base64,${base64}`;
     upload = await cloudinary.uploader.upload(dataUri, { resource_type: "video" });
   } catch (err) {

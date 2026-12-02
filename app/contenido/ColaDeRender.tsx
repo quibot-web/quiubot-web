@@ -1,5 +1,6 @@
 "use client";
 
+import { asegurarDuracionDelRender } from "./duracionDelRender";
 import { OPCIONES_CODIFICACION_REEL, TAMANO_MAXIMO_VIDEO_BYTES } from "@/video/configRender";
 import { erroresQCIlustrado, momentosControlIlustrado } from "@/app/lib/videoOrganico/controlCalidadIlustrado";
 import { useNombreNavegador } from "@/app/lib/useNavegador";
@@ -343,6 +344,18 @@ export default function ColaDeRender({
           const portada = await generarYSubirPortada(pieza.id, guion);
           if (!portada.ok) console.warn("Portada automática:", portada.error);
         }
+
+        // La imagen y el audio miden lo del guion (±0,3 s) antes de subir:
+        // si no, otro render; si vuelve a fallar, error claro.
+        const duracion = await asegurarDuracionDelRender(blob, ultimaDuracionS, async () => {
+          actualizarEstado(pieza.id, { fase: "renderizando", progreso: 0 });
+          return (await renderizarConGuion(guion)).blob;
+        });
+        if (!duracion.ok) {
+          actualizarEstado(pieza.id, { fase: "error", errorMsg: duracion.motivo });
+          return;
+        }
+        blob = duracion.blob;
 
         actualizarEstado(pieza.id, { fase: "subiendo", progreso: 100 });
         // Por encima del límite de next.config (proxyClientMaxBodySize 25mb)

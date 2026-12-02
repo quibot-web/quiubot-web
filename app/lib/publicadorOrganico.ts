@@ -3,6 +3,9 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { registrarError } from "@/lib/registrarError";
 import { ESTADOS_SIN_VIDEO_AUN, RETRASO_MAXIMO_PUBLICACION_HORAS, RETRASO_MAXIMO_PUBLICACION_MS, type PublicacionOrganica } from "@/app/lib/contenido";
 import { urlVideoCompatible } from "@/app/lib/cloudinaryUrl";
+import { prepararVersionInstagram, type ResultadoVersion } from "@/app/lib/versionInstagram";
+import { duracionDeGuion } from "@/app/lib/duracionVideo";
+import { desencriptarSiHaceFalta } from "@/lib/crypto";
 import {
   resolverCuentaInstagramParaPublicar,
   consultarCupoInstagram,
@@ -78,7 +81,18 @@ type UsuarioMeta = {
   en_trial: boolean | null;
   trial_termina_en: string | null;
   fecha_vencimiento: string | null;
+  cloudinary_name?: string | null;
+  cloudinary_key?: string | null;
+  cloudinary_secret?: string | null;
 };
+
+// La versión que va a Instagram, generada y medida en Cloudinary antes del
+// contenedor (ver versionInstagram.ts: el reel de 0:36 que quedó de ~0:20).
+async function versionVerificada(pieza: Pick<PiezaPublicador, "url_video" | "guion">, usuario: UsuarioMeta): Promise<ResultadoVersion> {
+  const c = usuario.cloudinary_name && usuario.cloudinary_key && usuario.cloudinary_secret ? { cloudName: usuario.cloudinary_name, apiKey: desencriptarSiHaceFalta(usuario.cloudinary_key), apiSecret: desencriptarSiHaceFalta(usuario.cloudinary_secret) } : null;
+  return prepararVersionInstagram({ urlVideo: pieza.url_video as string, ancho: ANCHO_VIDEO_INSTAGRAM, esperadoS: duracionDeGuion(pieza.guion), credenciales: c });
+}
+export const mensajeVideoIncompleto = (motivo: string) => `No se publicó: ${motivo}. Vuelve a renderizar el reel antes de programarlo.`;
 
 // Plan sin Contenido (Arranque) o vencido (23 nov 2026): sus reels
 // programados quedan en pausa en "lista" -- nunca se publican así, y se
@@ -213,7 +227,7 @@ async function cargarUsuarios(ids: string[]): Promise<Map<string, UsuarioMeta>> 
   if (ids.length === 0) return new Map();
   const { data } = await supabaseAdmin
     .from("usuarios")
-    .select("id, email, meta_page_id, meta_access_token, rol, plan, activo, en_trial, trial_termina_en, fecha_vencimiento")
+    .select("id, email, meta_page_id, meta_access_token, rol, plan, activo, en_trial, trial_termina_en, fecha_vencimiento, cloudinary_name, cloudinary_key, cloudinary_secret")
     .in("id", [...new Set(ids)]);
   return new Map((data ?? []).map((u) => [u.id as string, u as UsuarioMeta]));
 }
@@ -468,8 +482,9 @@ export async function procesarContenedores(): Promise<{ publicadas: number; conE
     // portada (la de por defecto). Si eso también falla, error de siempre.
     if (estado.status_code === "ERROR" && portadaParaInstagram(pieza) && pieza.url_video) {
       const ig = await resolverIg(usuario);
-      if (!("error" in ig)) {
-        const nuevo = await crearContenedorInstagram({ igUserId: ig.igUserId, accessToken: usuario.meta_access_token, videoUrl: urlVideoCompatible(pieza.url_video, ANCHO_VIDEO_INSTAGRAM), caption: captionParaInstagram(pieza.caption, pieza.hashtags), omitirRevisionCupo: true });
+      const version = await versionVerificada(pieza, usuario);
+      if (!("error" in ig) && version.ok) {
+        const nuevo = await crearContenedorInstagram({ igUserId: ig.igUserId, accessToken: usuario.meta_access_token, videoUrl: version.url, caption: captionParaInstagram(pieza.caption, pieza.hashtags), omitirRevisionCupo: true });
         if (!("error" in nuevo)) {
           const { data: cambiada } = await supabaseAdmin
             .from("publicaciones_organicas")
@@ -642,10 +657,25 @@ export async function reclamarYCrearContenedores(): Promise<{ reclamadas: number
       continue;
     }
 
+    // Antes de Instagram: la versión compatible ya generada y del largo esperado.
+    const version = await versionVerificada(pieza, usuario);
+    if (!version.ok) {
+      if (!version.definitivo) {
+        const intentos = (pieza.intentos ?? 0) + 1;
+        if (intentos >= MAX_INTENTOS_TRANSITORIOS) {
+          if (await marcarError({ pieza, estadoEsperado: "publicando", tipoError: "video_incompleto", mensaje: mensajeVideoIncompleto(version.motivo), email, paso: "verificar_version_instagram_reintentos", detalle: version.motivo })) resumen.conError++;
+        } else {
+          await devolverALista(pieza.id, intentos);
+          resumen.devueltas++;
+        }
+      } else if (await marcarError({ pieza, estadoEsperado: "publicando", tipoError: "video_incompleto", mensaje: mensajeVideoIncompleto(version.motivo), email, paso: "verificar_version_instagram", detalle: version.motivo })) resumen.conError++;
+      continue;
+    }
+
     const datosContenedor = {
       igUserId: ig.igUserId,
       accessToken: usuario.meta_access_token,
-      videoUrl: urlVideoCompatible(pieza.url_video, ANCHO_VIDEO_INSTAGRAM),
+      videoUrl: version.url,
       caption: captionParaInstagram(pieza.caption, pieza.hashtags),
       omitirRevisionCupo: true,
     };
