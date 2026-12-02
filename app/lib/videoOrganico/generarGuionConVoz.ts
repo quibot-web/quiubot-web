@@ -1,6 +1,7 @@
 import "server-only";
 import { LIMITE_IDEA, MAX_PARTES_SERIE, MAX_PUNTOS_POR_REEL, clasificarIdea, problemasDeParteDeSerie, puntosDeLaIdea, verificarIdeaRespetada, type PropuestaSerie } from "@/app/lib/ideaUsuario";
-import { erroresDatosDelGuion } from "./datosReales";
+import { erroresDatosDelGuion, fuentesDeDatosReales } from "./datosReales";
+import type { VestidoMarca } from "@/video/ilustrado/kit/vestidoMarca";
 import { ajustarConVozReal, generarPlanIlustrado } from "./generarPlanIlustrado";
 import type { PlanIlustrado } from "@/video/ilustrado/motor/plan";
 import type { HuellaVisual } from "@/video/ilustrado/kit/variedad";
@@ -118,6 +119,9 @@ export type ParametrosGenerarGuionConVoz = {
   // los de historialFichas (reels de otras series).
   elenco?: Elenco | null;
   historialFichas?: FichaKit[];
+  // "Mi kit": el kit vestido con la marca (lugar principal, colores, logo);
+  // lo copia el plan. Sin kit: el de siempre.
+  vestido?: VestidoMarca | null;
   // Inyectable para pruebas; por defecto la misma IA del guion.
   llamarIAPlan?: (prompt: string) => Promise<string>;
 };
@@ -405,7 +409,7 @@ export async function generarGuionConVoz(params: ParametrosGenerarGuionConVoz): 
     const llamar = params.llamarIAPlan ?? ((prompt: string) => llamarOpenAI(params.apiKeyUsuario, prompt));
     // Con el kit de escenas (visuales-v2): conPlanIlustrado ya es solo
     // para las cuentas de REELS_ILUSTRADOS_EMAILS.
-    const r = await generarPlanIlustrado(narraciones, llamar, 3, { conKit: true, soloKit: true, elenco: params.elenco ?? null, historialFichas: params.historialFichas ?? [], historial: params.historialVisual ?? [] });
+    const r = await generarPlanIlustrado(narraciones, llamar, 3, { conKit: true, soloKit: true, elenco: params.elenco ?? null, historialFichas: params.historialFichas ?? [], historial: params.historialVisual ?? [], marca: params.vestido ?? null, fuentesReales: fuentesDeDatosReales(params.entrada) });
     if (r.ok) {
       plan = r.plan;
       estadoPlan = { estado: "generado", intentos: r.intentos, ajustes: r.ajustes, historial: r.historial };

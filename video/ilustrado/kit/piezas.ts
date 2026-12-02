@@ -3,6 +3,8 @@
 // solo dibuja <img> con transformaciones: barato y sin serializar SVG por
 // cuadro (meta <= 5 s de render por segundo de video).
 import { svgAnillo, svgCollar, svgPiedraPreciosa, svgPulsera } from "./dibujoJoyas";
+import { svgBusto, svgCertificado, svgEstuche, svgVitrinaJoyas } from "./dibujoJoyeria";
+import type { LogoKit, VestidoMarca } from "./vestidoMarca";
 import { EXPRESIONES, MOTIVOS_DIBUJO, type MotivoDibujo, type TipoObjeto } from "./catalogoKit";
 import { svgBolsa, svgCaja, svgCarro, svgCelular, svgFondo, svgHelado, svgHojaPuerta, svgMesa, svgMesaRopa, svgPerchero, svgMostrador, svgMoto, svgTorta, svgVitrina } from "./dibujoLugares";
 import { svgAntebrazo, svgBrazo, svgCabeza, svgCuerpo, svgPeloAtras, svgPierna, svgRasgos, type AspectoPersonaje, type Cara, type Ojos, type ParteSvg } from "./dibujoPersonaje";
@@ -34,7 +36,7 @@ import {
 } from "./dibujoTanda3";
 import type { FormaMano } from "./poses";
 
-export const claveAspecto = (a: AspectoPersonaje) => [a.tipo, a.piel, a.pelo, a.peinado, a.ropa, a.ropa2, a.accesorio].join("-");
+export const claveAspecto = (a: AspectoPersonaje) => [a.tipo, a.piel, a.pelo, a.peinado, a.ropa, a.ropa2, a.accesorio, ...(a.ropaHex ? [a.ropaHex] : [])].join("-");
 export const esNoche = (cu: ComposicionUbicada) => cu.c.luz === "noche";
 export const clave = {
   fondo: (cu: ComposicionUbicada) => `fondo:${cu.c.fondo}:${cu.pared}${esNoche(cu) ? ":noche" : ""}`,
@@ -67,8 +69,8 @@ const SVG_OBJETO: Partial<Record<TipoObjeto, () => ParteSvg>> = {
   dulces: svgDulces,
   torta: svgTorta,
   helado: svgHelado,
-  caja: svgCaja,
-  bolsa: svgBolsa,
+  caja: () => svgCaja(),
+  bolsa: () => svgBolsa(),
   celular: svgCelular,
   moto: svgMoto,
   carro: svgCarro,
@@ -93,6 +95,18 @@ const SVG_OBJETO: Partial<Record<TipoObjeto, () => ParteSvg>> = {
   collar: svgCollar,
   pulsera: svgPulsera,
   piedra_preciosa: svgPiedraPreciosa,
+  vitrina_joyas: svgVitrinaJoyas,
+  busto: svgBusto,
+  estuche: () => svgEstuche(),
+  estuche_vacio: () => svgEstuche(null, null, true),
+  certificado: svgCertificado,
+};
+// Los que se visten con la marca (su color de empaque y su logo).
+const SVG_OBJETO_MARCA: Partial<Record<TipoObjeto, (v: VestidoMarca, logo: LogoKit | null) => ParteSvg>> = {
+  bolsa: (v, l) => svgBolsa(v, l),
+  caja: (v, l) => svgCaja(v, l),
+  estuche: (v, l) => svgEstuche(v, l),
+  estuche_vacio: (v, l) => svgEstuche(v, l, true),
 };
 // El dibujo de un objeto suelto (la portada lo usa como objeto clave).
 export function svgDeObjeto(tipo: TipoObjeto): ParteSvg | null {
@@ -124,7 +138,9 @@ export function motivoDe(cu: ComposicionUbicada, id: string): MotivoDibujo {
   return MOTIVOS_DIBUJO[h % MOTIVOS_DIBUJO.length];
 }
 
-export function piezasDeComposicion(cu: ComposicionUbicada): Pieza[] {
+// logo: el de la marca ya listo (lo prepara el navegador); sin él, el kit
+// vestido dibuja las placas sin logo.
+export function piezasDeComposicion(cu: ComposicionUbicada, logo: LogoKit | null = null): Pieza[] {
   const piezas = new Map<string, ParteSvg>();
   const escalas = new Map<string, number>();
   const poner = (k: string, f: () => ParteSvg | null) => {
@@ -137,7 +153,7 @@ export function piezasDeComposicion(cu: ComposicionUbicada): Pieza[] {
     const f = svgSalon(cu.pared);
     return noche ? { ...f, svg: aNoche(f.svg, "salon") } : f;
   });
-  else poner(clave.fondo(cu), () => svgFondo(cu.c.fondo, cu.pared, noche));
+  else poner(clave.fondo(cu), () => svgFondo(cu.c.fondo, cu.pared, noche, cu.marca, logo));
   poner(clave.hojaPuerta(cu), () => svgHojaPuerta(cu.c.fondo, noche));
   for (const u of cu.personajes) {
     const a = u.aspecto;
@@ -163,7 +179,8 @@ export function piezasDeComposicion(cu: ComposicionUbicada): Pieza[] {
       poner(clave.silla(), () => svgSilla());
     } else {
       const t = o.obj.tipo;
-      poner(clave.objeto(t), () => SVG_OBJETO[t]?.() ?? null);
+      const conMarca = cu.marca ? SVG_OBJETO_MARCA[t] : undefined;
+      poner(clave.objeto(t), () => (conMarca && cu.marca ? conMarca(cu.marca, logo) : (SVG_OBJETO[t]?.() ?? null)));
       for (const [nombre, f] of Object.entries(EXTRAS_OBJETO[t] ?? {})) poner(clave.extra(nombre), f);
     }
   }
@@ -182,13 +199,20 @@ export function urlsSinRasterizar(piezas: Pieza[]): ImagenesKit {
 }
 
 const cache = new Map<string, Promise<string>>();
+function huella(t: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0;
+  return `${t.length.toString(36)}.${h.toString(36)}`;
+}
 // En el navegador: SVG -> canvas -> PNG (blob:), una sola vez por pieza.
 // escala 1.6: los personajes se ven hasta ~1,3x de cerca y siguen nítidos.
 export async function rasterizarPiezas(piezas: Pieza[], escala = 1.6): Promise<ImagenesKit> {
   if (typeof document === "undefined") return urlsSinRasterizar(piezas);
   const una = (p: Pieza): Promise<string> => {
     const e = p.escala ?? escala;
-    const k = `${p.clave}@${e}`;
+    // La clave de la caché lleva una huella del dibujo: la misma clave con
+    // otro dibujo (otra marca, otro color elegido en "Mi kit") se vuelve a dibujar.
+    const k = `${p.clave}@${e}@${huella(p.parte.svg)}`;
     let promesa = cache.get(k);
     if (!promesa) {
       promesa = (async () => {

@@ -12,7 +12,7 @@ import { limpiarHashtags } from "@/video/arreglosAutomaticosGuion";
 import { asignarEstilo, elegirEstilo, estilosDisponibles } from "@/video/estilos/estilos";
 import type { PlanIlustrado } from "@/video/ilustrado/motor/plan";
 import { escenarioDeNarracion } from "@/video/ilustrado/motor/validarPlan";
-import { erroresDatosDelGuion } from "./datosReales";
+import { erroresDatosDelGuion, fuentesDeDatosReales } from "./datosReales";
 import { ajustarConVozReal, generarPlanIlustrado } from "./generarPlanIlustrado";
 import { llamarOpenAI, regenerarVozParaGuion, type ParametrosGenerarGuionConVoz, type ResultadoGenerarGuionConVoz } from "./generarGuionConVoz";
 
@@ -75,7 +75,7 @@ export async function generarHistoriaNarrada(params: ParametrosGenerarGuionConVo
   // es el cartel). Antes de pagar la voz.
   const narraciones = guion.escenas.map((e) => ({ id: e.id, narracion: e.narracion ?? "" }));
   const historia = preguntaEn === null ? narraciones : narraciones.slice(0, preguntaEn);
-  const p = await generarPlanIlustrado(historia, params.llamarIAPlan ?? llamar, 3, { conKit: true, soloKit: true, elenco: params.elenco ?? null, historialFichas: params.historialFichas ?? [], historial: params.historialVisual ?? [], opcionesDeHistoria: frasesDeLasOpciones(historia) });
+  const p = await generarPlanIlustrado(historia, params.llamarIAPlan ?? llamar, 3, { conKit: true, soloKit: true, elenco: params.elenco ?? null, historialFichas: params.historialFichas ?? [], historial: params.historialVisual ?? [], opcionesDeHistoria: frasesDeLasOpciones(historia), marca: params.vestido ?? null, fuentesReales: fuentesDeDatosReales(params.entrada) });
   if (!p.ok) return { ok: false, status: 502, error: MENSAJE_ILUSTRACION_FALLIDA, resumenErrores: p.errores };
   // El escenario sale de TODA la historia (también de la pregunta final).
   const escenario = escenarioDeNarracion(narraciones);

@@ -9,6 +9,7 @@ import type { Rect } from "./geometria";
 import { ComposicionKitSchema, type ComposicionKitEntrada } from "../kit/catalogoKit";
 import { completarAmbiente, conCelularDeInfluencer } from "../kit/ambiente";
 import type { Variedad } from "../kit/variedad";
+import type { VestidoMarca } from "../kit/vestidoMarca";
 import { planoLimpio } from "./camara";
 import { caminoDe, centroDePaso, accionesDeComposicion, descripcionVisible, focoDeAccionKit, focoReducidoKit, rectPersonaje, ubicarComposicion, type ComposicionUbicada } from "../kit/composicion";
 
@@ -29,7 +30,7 @@ export type Registro = {
 // variedad: pared y paleta de ropa del reel (variedad entre reels).
 // caminantes: por composición, quiénes entran o se van en el plan (la
 // cámara los cuida en todo su recorrido); ver caminantesDePlan.
-export function crearRegistro(composiciones: ComposicionKitEntrada[] = [], semilla = "", opciones: { ambiente?: boolean; variedad?: Partial<Variedad>; caminantes?: Record<string, string[]> } = {}): Registro {
+export function crearRegistro(composiciones: ComposicionKitEntrada[] = [], semilla = "", opciones: { ambiente?: boolean; variedad?: Partial<Variedad>; caminantes?: Record<string, string[]>; marca?: VestidoMarca | null } = {}): Registro {
   const kit = new Map<string, { cu: ComposicionUbicada; def: DefEscena }>();
   const aspectos = new Map<string, ComposicionUbicada["personajes"][number]["aspecto"]>();
   for (const entrada of composiciones) {
@@ -45,7 +46,7 @@ export function crearRegistro(composiciones: ComposicionKitEntrada[] = [], semil
     const conPasantes = !!opciones.caminantes?.[parseada.data.id]?.some((x) => x.endsWith(":pasa"));
     const base = conCelularDeInfluencer(parseada.data);
     const c = opciones.ambiente === false || conPasantes ? base : completarAmbiente(base, semilla, limpia(base) ? limpia : () => true);
-    const cu = ubicarComposicion(c, semilla, opciones.variedad);
+    const cu = ubicarComposicion(c, semilla, opciones.variedad, opciones.marca);
     // La misma persona (mismo id) en otra composición se ve igual.
     for (const u of cu.personajes) {
       const antes = aspectos.get(u.per.id);

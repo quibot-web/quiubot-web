@@ -3,10 +3,12 @@
 // texto (los letreros y empaques son solo formas y colores). Todos los
 // lugares miden lo mismo que el salón y su pared llega a la misma altura, así
 // las casillas, las profundidades y la cámara valen igual en todos.
-import { PAREDES, type Fondo, type Pared } from "./catalogoKit";
+import { hexPared, type ColorPared, type Fondo } from "./catalogoKit";
 import { aclarar, oscurecer, type ParteSvg } from "./dibujoPersonaje";
 import { COLOR_LINEA_PISO, COLOR_PISO, SALON } from "./dibujoObjetos";
 import { PUERTA_ESTUDIO, PUERTA_TANDA3, aNoche, svgEstudio, svgPasteleria, svgTiendaBelleza } from "./dibujoTanda3";
+import { svgJoyeria } from "./dibujoJoyeria";
+import { esLugarDeNegocio, imagenLogo, letreroMarca, type LogoKit, type VestidoMarca } from "./vestidoMarca";
 
 const svg = (ancho: number, alto: number, cuerpo: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${cuerpo}</svg>`;
 const { ancho: W, alto: H } = SALON;
@@ -14,7 +16,7 @@ const Y_PARED = SALON.pared.y1;
 
 // Por dónde entra y sale la gente (x en la isla). El que entra aparece ahí
 // y camina a su lugar; el que se va camina hasta ahí y desaparece.
-export const PUERTA_X: Record<Fondo, number> = { salon: 2120, tienda: 330, cocina: 2060, calle: 1100, tienda_ropa: 330, pasteleria: PUERTA_TANDA3, tienda_belleza: PUERTA_TANDA3, estudio: PUERTA_ESTUDIO };
+export const PUERTA_X: Record<Fondo, number> = { salon: 2120, tienda: 330, cocina: 2060, calle: 1100, tienda_ropa: 330, pasteleria: PUERTA_TANDA3, tienda_belleza: PUERTA_TANDA3, estudio: PUERTA_ESTUDIO, joyeria: PUERTA_TANDA3 };
 
 // La hoja de cada puerta (lo que se abre, en coordenadas de la isla) y el
 // color del vano al abrirla: quien entra o se va cruza la puerta abierta
@@ -28,6 +30,7 @@ export const PUERTAS: Partial<Record<Fondo, Puerta>> = {
   tienda_ropa: { x: PUERTA_X.tienda_ropa - 130, y: 300, ancho: 260, alto: Y_PARED - 300, afuera: "#FFF1CF" },
   pasteleria: { x: PUERTA_X.pasteleria - 130, y: 300, ancho: 260, alto: Y_PARED - 300, afuera: "#FFF1CF" },
   tienda_belleza: { x: PUERTA_X.tienda_belleza - 130, y: 300, ancho: 260, alto: Y_PARED - 300, afuera: "#FFF1CF" },
+  joyeria: { x: PUERTA_X.joyeria - 130, y: 300, ancho: 260, alto: Y_PARED - 300, afuera: "#FFF1CF" },
 };
 // Lo que se ve por la puerta abierta de noche.
 export const AFUERA_DE_NOCHE = "#1A2446";
@@ -44,7 +47,7 @@ function hojaPuerta(fondo: Fondo): ParteSvg | null {
   const s: string[] = [];
   if (fondo === "cocina") {
     s.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#C98E5A"/><circle cx="${PUERTA_X.cocina + 60 - p.x}" cy="${680 - p.y}" r="12" fill="#E8C34A"/>`);
-  } else if (fondo === "tienda" || fondo === "tienda_ropa" || fondo === "pasteleria" || fondo === "tienda_belleza") {
+  } else if (fondo === "tienda" || fondo === "tienda_ropa" || fondo === "pasteleria" || fondo === "tienda_belleza" || fondo === "joyeria") {
     s.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#BFE3F2"/>`);
     s.push(`<path d="M30 40 l60 -40 M30 120 l120 -100" stroke="#FFFFFF" stroke-width="16" opacity="0.6"/>`);
     s.push(`<rect x="${w / 2 - 7}" y="0" width="14" height="${h}" fill="#6E4628"/><rect x="${w / 2 + 22}" y="360" width="14" height="70" rx="6" fill="#E8C34A"/>`);
@@ -59,14 +62,15 @@ export const VENTANA_COCINA_X = 1740;
 
 // Colores con que el entorno continúa el lugar más allá de la isla.
 export type ColoresEntorno = { arriba: string; pared: string; zocalo: string | null; piso: string; lineaPiso: string; techo: boolean; abajo: string };
-export function coloresEntorno(fondo: Fondo, pared: Pared): ColoresEntorno {
-  const c = PAREDES[pared];
+export function coloresEntorno(fondo: Fondo, pared: ColorPared): ColoresEntorno {
+  const c = hexPared(pared);
   if (fondo === "calle") return { arriba: "#BFE3F7", pared: aclarar(c, 0.1), zocalo: null, piso: "#C9C6C0", lineaPiso: "#ADA9A2", techo: false, abajo: "#55565C" };
   if (fondo === "tienda") return { arriba: aclarar(c, 0.35), pared: c, zocalo: oscurecer(c, 0.12), piso: "#E6DED2", lineaPiso: "#CFC5B5", techo: true, abajo: "#E6DED2" };
   if (fondo === "cocina") return { arriba: aclarar(c, 0.35), pared: c, zocalo: null, piso: "#D9CBB4", lineaPiso: "#BFAF95", techo: true, abajo: "#D9CBB4" };
   if (fondo === "tienda_ropa") return { arriba: aclarar(c, 0.35), pared: c, zocalo: oscurecer(c, 0.1), piso: "#DDBB92", lineaPiso: "#C79E72", techo: true, abajo: "#DDBB92" };
   if (fondo === "pasteleria") return { arriba: aclarar(c, 0.35), pared: c, zocalo: "#FBF4EF", piso: "#F3E6DC", lineaPiso: "#E2CBBE", techo: true, abajo: "#F3E6DC" };
   if (fondo === "tienda_belleza") return { arriba: aclarar(c, 0.35), pared: c, zocalo: oscurecer(c, 0.08), piso: "#E9D3BA", lineaPiso: "#D2B596", techo: true, abajo: "#E9D3BA" };
+  if (fondo === "joyeria") return { arriba: aclarar(c, 0.35), pared: c, zocalo: oscurecer(c, 0.1), piso: "#EFE9E1", lineaPiso: "#DCD3C7", techo: true, abajo: "#EFE9E1" };
   if (fondo === "estudio") return { arriba: aclarar(c, 0.35), pared: c, zocalo: null, piso: "#D9D4DC", lineaPiso: "#C6C0CA", techo: true, abajo: "#D9D4DC" };
   return { arriba: aclarar(c, 0.35), pared: c, zocalo: oscurecer(c, 0.12), piso: COLOR_PISO, lineaPiso: COLOR_LINEA_PISO, techo: true, abajo: COLOR_PISO };
 }
@@ -129,8 +133,8 @@ function puertaVidrio(s: string[], x: number, ancho: number, colorMarco: string)
 }
 
 // ---------- Tienda de barrio (por dentro) ----------
-export function svgTienda(pared: Pared): ParteSvg {
-  const c = PAREDES[pared];
+export function svgTienda(pared: ColorPared): ParteSvg {
+  const c = hexPared(pared);
   const s: string[] = [];
   s.push(`<rect x="0" y="0" width="${W}" height="${Y_PARED}" fill="${c}"/>`);
   s.push(`<rect x="0" y="${Y_PARED - 120}" width="${W}" height="120" fill="${oscurecer(c, 0.12)}"/>`);
@@ -194,8 +198,8 @@ function maniqui(s: string[], cx: number, yPiso: number) {
   s.push(`<rect x="${cx - 18}" y="${yPiso - 700}" width="36" height="50" rx="12" fill="#E8DCCB"/>`);
 }
 
-export function svgTiendaRopa(pared: Pared): ParteSvg {
-  const c = PAREDES[pared];
+export function svgTiendaRopa(pared: ColorPared): ParteSvg {
+  const c = hexPared(pared);
   const s: string[] = [];
   s.push(`<rect x="0" y="0" width="${W}" height="${Y_PARED}" fill="${c}"/>`);
   s.push(`<rect x="0" y="${Y_PARED - 100}" width="${W}" height="100" fill="${oscurecer(c, 0.1)}"/>`);
@@ -219,8 +223,8 @@ export function svgTiendaRopa(pared: Pared): ParteSvg {
 }
 
 // ---------- Cocina de casa ----------
-export function svgCocina(pared: Pared): ParteSvg {
-  const c = PAREDES[pared];
+export function svgCocina(pared: ColorPared): ParteSvg {
+  const c = hexPared(pared);
   const s: string[] = [];
   s.push(`<rect x="0" y="0" width="${W}" height="${Y_PARED}" fill="${c}"/>`);
   baldosas(s, Y_PARED, "#D9CBB4", "#BFAF95");
@@ -251,8 +255,9 @@ export function svgCocina(pared: Pared): ParteSvg {
 }
 
 // ---------- Calle con locales ----------
-export function svgCalle(pared: Pared): ParteSvg {
-  const c = PAREDES[pared];
+// vestido: el local del centro es el de la marca (toldo de su color y su letrero).
+export function svgCalle(pared: ColorPared, vestido?: VestidoMarca | null, logo?: LogoKit | null): ParteSvg {
+  const c = hexPared(pared);
   const s: string[] = [];
   // Cielo y nubes.
   s.push(`<rect x="0" y="0" width="${W}" height="${Y_PARED}" fill="#BFE3F7"/>`);
@@ -260,7 +265,7 @@ export function svgCalle(pared: Pared): ParteSvg {
   // Tres fachadas (la del centro es la tienda, con la puerta).
   const fachadas = [
     { x: 0, w: 760, col: oscurecer(c, 0.05), toldo: "#E85D5D" },
-    { x: 760, w: 680, col: aclarar(c, 0.1), toldo: "#3FA66B" },
+    { x: 760, w: 680, col: aclarar(c, 0.1), toldo: vestido ? vestido.colores.toldo : "#3FA66B" },
     { x: 1440, w: 760, col: oscurecer(c, 0.1), toldo: "#3F6FD8" },
   ];
   for (const [i, f] of fachadas.entries()) {
@@ -282,6 +287,9 @@ export function svgCalle(pared: Pared): ParteSvg {
       productos(s, f.x + 100, f.x + f.w - 100, 900, i * 7);
     }
   }
+  // Letrero de la marca sobre el toldo del local del centro.
+  // Sobre la cara del toldo (las ventanas del segundo piso quedan libres).
+  if (vestido) s.push(letreroMarca(vestido, logo ?? null, PUERTA_X.calle - 160, 476, 320, 100));
   // Andén (todo el piso) y el borde con la calle abajo.
   s.push(`<rect x="0" y="${Y_PARED}" width="${W}" height="${H - Y_PARED}" fill="#C9C6C0"/>`);
   for (const y of [1120, 1220, 1340]) s.push(`<rect x="0" y="${y}" width="${W}" height="4" fill="#ADA9A2"/>`);
@@ -321,25 +329,30 @@ export function svgHelado(): ParteSvg {
   return { svg: svg(w, h, s.join("")), ancho: w, alto: h, ancla: { x: w / 2, y: h * 0.72 } };
 }
 export const CAJA = { ancho: 200, alto: 160 } as const;
-export function svgCaja(): ParteSvg {
+// vestido: la cinta del color del empaque de la marca y su logo en la etiqueta.
+export function svgCaja(vestido?: VestidoMarca | null, logo?: LogoKit | null): ParteSvg {
   const { ancho: w, alto: h } = CAJA;
+  const cinta = vestido ? vestido.colores.empaque : "#E9D7A8";
   const s = [
     `<rect x="6" y="28" width="${w - 12}" height="${h - 34}" rx="6" fill="#C9935A"/>`,
     `<path d="M6 28 L30 4 H${w - 30} L${w - 6} 28 Z" fill="#DDAA6E"/>`,
-    `<rect x="${w / 2 - 14}" y="4" width="28" height="${h - 10}" fill="#E9D7A8" opacity="0.9"/>`,
-    `<rect x="${w - 70}" y="${h - 60}" width="44" height="30" rx="4" fill="#F4EFE4"/>`,
+    `<rect x="${w / 2 - 14}" y="4" width="28" height="${h - 10}" fill="${cinta}" opacity="0.9"/>`,
+    logo && vestido?.logoEn.empaque ? `<rect x="${w - 92}" y="${h - 72}" width="76" height="50" rx="6" fill="${logo.placa}"/>${imagenLogo(logo, w - 86, h - 66, 64, 38)}` : `<rect x="${w - 70}" y="${h - 60}" width="44" height="30" rx="4" fill="#F4EFE4"/>`,
   ];
   return { svg: svg(w, h, s.join("")), ancho: w, alto: h, ancla: { x: w / 2, y: h * 0.5 } };
 }
 export const BOLSA = { ancho: 180, alto: 230 } as const;
-export function svgBolsa(): ParteSvg {
+// vestido: la bolsa del color del empaque de la marca, con su logo al frente.
+export function svgBolsa(vestido?: VestidoMarca | null, logo?: LogoKit | null): ParteSvg {
   const { ancho: w, alto: h } = BOLSA;
-  const col = "#3FA66B";
+  const col = vestido ? vestido.colores.empaque : "#3FA66B";
   const s = [
     `<path d="M50 70 q0 -60 40 -60 q40 0 40 60" stroke="${oscurecer(col, 0.3)}" stroke-width="10" fill="none"/>`,
     `<path d="M14 64 H${w - 14} L${w - 4} ${h - 6} H4 Z" fill="${col}"/>`,
     `<path d="M${w - 50} 64 H${w - 14} L${w - 4} ${h - 6} H${w - 44} Z" fill="${oscurecer(col, 0.15)}"/>`,
-    `<circle cx="${w / 2 - 10}" cy="${h / 2 + 30}" r="30" fill="${aclarar(col, 0.6)}"/>`,
+    logo && vestido?.logoEn.bolsa
+      ? `<rect x="${w / 2 - 66}" y="${h / 2 - 2}" width="112" height="72" rx="10" fill="${logo.placa}"/>${imagenLogo(logo, w / 2 - 58, h / 2 + 6, 96, 56)}`
+      : `<circle cx="${w / 2 - 10}" cy="${h / 2 + 30}" r="30" fill="${aclarar(col, 0.6)}"/>`,
     `<rect x="40" y="30" width="34" height="44" rx="6" fill="#F2C230"/><rect x="84" y="20" width="40" height="54" rx="8" fill="#E85D5D"/>`,
   ];
   return { svg: svg(w, h, s.join("")), ancho: w, alto: h, ancla: { x: w / 2, y: 40 } };
@@ -457,17 +470,20 @@ export function svgMesa(): ParteSvg {
   return { svg: svg(w, h, s.join("")), ancho: w, alto: h, ancla: { x: 0, y: 0 } };
 }
 
-export function svgFondo(fondo: Fondo, pared: Pared, noche = false): ParteSvg | null {
-  const f = fondoDeDia(fondo, pared);
+// vestido: el kit de la marca (letrero sobre la puerta del negocio, toldo
+// de la pastelería y de la calle; la joyería trae sus letreros).
+export function svgFondo(fondo: Fondo, pared: ColorPared, noche = false, vestido?: VestidoMarca | null, logo?: LogoKit | null): ParteSvg | null {
+  const f = fondoDeDia(fondo, pared, vestido ?? null, logo ?? null);
   return f && noche ? { ...f, svg: aNoche(f.svg, fondo) } : f;
 }
-function fondoDeDia(fondo: Fondo, pared: Pared): ParteSvg | null {
-  if (fondo === "tienda") return svgTienda(pared);
-  if (fondo === "cocina") return svgCocina(pared);
-  if (fondo === "calle") return svgCalle(pared);
-  if (fondo === "tienda_ropa") return svgTiendaRopa(pared);
-  if (fondo === "pasteleria") return svgPasteleria(pared);
-  if (fondo === "tienda_belleza") return svgTiendaBelleza(pared);
-  if (fondo === "estudio") return svgEstudio(pared);
-  return null;
+function fondoDeDia(fondo: Fondo, pared: ColorPared, vestido: VestidoMarca | null, logo: LogoKit | null): ParteSvg | null {
+  if (fondo === "joyeria") return svgJoyeria(pared, vestido, logo);
+  if (fondo === "calle") return svgCalle(pared, vestido, logo);
+  const base = fondo === "tienda" ? svgTienda(pared) : fondo === "cocina" ? svgCocina(pared) : fondo === "tienda_ropa" ? svgTiendaRopa(pared) : fondo === "pasteleria" ? svgPasteleria(pared) : fondo === "tienda_belleza" ? svgTiendaBelleza(pared) : fondo === "estudio" ? svgEstudio(pared) : null;
+  if (!base || !vestido || !esLugarDeNegocio(fondo)) return base;
+  // El toldo festoneado (y sus lámparas) de la pastelería, del color de la marca.
+  let s = fondo === "pasteleria" ? base.svg.split("#E86A9A").join(vestido.colores.toldo) : base.svg;
+  // Letrero de la marca sobre la puerta.
+  s = s.replace(/<\/svg>$/, `${letreroMarca(vestido, logo, PUERTA_X[fondo] - 170, 110, 340, 140)}</svg>`);
+  return { ...base, svg: s };
 }

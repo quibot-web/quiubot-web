@@ -30,6 +30,8 @@ import { obtenerSaludInstagram } from "@/app/lib/metaInstagramSalud";
 import { generarGuionConVoz } from "@/app/lib/videoOrganico/generarGuionConVoz";
 import { generarHistoriaNarrada } from "@/app/lib/videoOrganico/generarHistoriaNarrada";
 import { reelIlustradoActivo } from "@/app/lib/reelIlustrado";
+import { leerKitMarca, textoNegocioDeMarca, vestidoDesdeTema } from "@/app/lib/kitMarca";
+import type { VestidoMarca } from "@/video/ilustrado/kit/vestidoMarca";
 import { clasificarIdea, proponerSerie, serieDesdeIdea, type ContextoSerie } from "@/app/lib/ideaUsuario";
 import { erroresDatosDelGuion } from "@/app/lib/videoOrganico/datosReales";
 import { VENTANA_ROTACION } from "@/video/estilos/estilos";
@@ -382,7 +384,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // distinto a los de reels anteriores que NO son de la misma serie.
     let elenco: Elenco | null = null;
     let historialFichas: FichaKit[] = [];
+    // "Mi kit": el kit vestido con la marca (sin el SQL, el automático).
+    let vestido: VestidoMarca | null = null;
     if (reelIlustradoActivo(emailBusqueda)) {
+      const { kit } = await leerKitMarca(usuario.id);
+      vestido = vestidoDesdeTema(kit, tema, textoNegocioDeMarca(infoAdicionalMarca, productos));
       const ids = await elencoIdsDePieza(usuario.id, id);
       elenco = ids ? await elencoDeIds(usuario.id, ids.protagonista_id, ids.secundarios_ids).catch(() => null) : null;
       const serie = new Set<string>();
@@ -435,6 +441,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         historialVisual,
         elenco,
         historialFichas,
+        vestido,
       });
 
       if (!resultado.ok) {

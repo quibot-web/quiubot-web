@@ -21,6 +21,7 @@ import { precargarImagenes, urlsImagenesFijas } from "./imagenesFijas";
 import { generarRecursos, tarjetaDeMarca, type RecursosGenerados } from "./imagenesGeneradas";
 import { aUrlLocal } from "./recursosLocales";
 import { piezasDeComposicion, rasterizarPiezas, type ImagenesKit } from "./kit/piezas";
+import { prepararLogoKit } from "./kit/logoKit";
 import { claveFotoPrincipal, piezasDeEscenario } from "./kit/fotosEscenario";
 import { CapaIlustracionIA, opacidadIA, tramosIA } from "./CapaIlustracionIA";
 import { Audio } from "@remotion/media";
@@ -75,7 +76,7 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
   // Con la pestaña oculta el navegador frena la precarga: más plazo (si no,
   // pasados ~28 s el reel caía al estilo de siempre, sin ilustración).
   const [espera] = useState(() => delayRender("Precargando imágenes del reel ilustrado", { timeoutInMilliseconds: 120_000, retries: 1 }));
-  const [listo, setListo] = useState<{ recursos: RecursosGenerados; foto: string; kit: ImagenesKit; ia: Record<string, string>; sonidos: string | null } | null>(null);
+  const [listo, setListo] = useState<{ recursos: RecursosGenerados; foto: string; kit: ImagenesKit; ia: Record<string, string>; sonidos: string | null; logoPerfil: string | null } | null>(null);
   useEffect(() => {
     let vigente = true;
     (async () => {
@@ -92,13 +93,17 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
       const fotosRubro = await rasterizarPiezas(piezasDeEscenario(plan.escenario?.rubro, marca.colorMarca));
       const fotoLocal = (foto ? await aUrlLocal(foto) : null) || fotosRubro[claveFotoPrincipal(plan.escenario?.rubro)]?.url || (await tarjeta()) || FOTO_POR_DEFECTO();
       const generados = await generarRecursos(fotoLocal, paleta.luz);
+      // "Mi kit": el logo de la marca (o su nombre escrito) para el letrero,
+      // la bolsa, la caja y el estuche; y el logo real para el perfil.
+      const logo = await prepararLogoKit(plan.marca);
+      const logoPerfil = plan.marca?.logoUrl && plan.marca.logoEn.perfil ? await aUrlLocal(plan.marca.logoUrl) : null;
       // Kit de escenas: cada parte de personajes, fondos y objetos a PNG, una vez.
       const piezas = (plan.composiciones ?? []).flatMap((c) => {
         const cu = reel.registro.composicion(c.id);
-        return cu ? piezasDeComposicion(cu) : [];
+        return cu ? piezasDeComposicion(cu, logo) : [];
       });
       // La protagonista pensando debajo del cartel de opciones.
-      if (reel.pregunta) piezas.push(...piezasDeComposicion(reel.pregunta));
+      if (reel.pregunta) piezas.push(...piezasDeComposicion(reel.pregunta, logo));
       const kit = { ...(piezas.length ? await rasterizarPiezas(piezas) : {}), ...fotosRubro };
       // Pista de efectos de sonido (sintetizada, atenuada bajo la voz).
       const sonidos = efectos.sonidos.length
@@ -111,13 +116,15 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
         const local = await aUrlLocal(il.url);
         if (local) ia[il.escena_id] = local;
       }));
-      await precargarImagenes([...urlsImagenesFijas(), fotoLocal, generados.fotoApagada, generados.fotoClara, generados.brilloLuz, ...Object.values(kit).map((k) => k.url), ...Object.values(ia)].filter(Boolean));
-      if (vigente) setListo({ recursos: generados, foto: fotoLocal, kit, ia, sonidos });
+      await precargarImagenes([...urlsImagenesFijas(), fotoLocal, generados.fotoApagada, generados.fotoClara, generados.brilloLuz, ...Object.values(kit).map((k) => k.url), ...Object.values(ia), ...(logoPerfil ? [logoPerfil] : [])].filter(Boolean));
+      if (vigente) setListo({ recursos: generados, foto: fotoLocal, kit, ia, sonidos, logoPerfil });
     })();
     return () => {
       vigente = false;
     };
-  }, [foto, paleta.luz, marca.colorMarca, marca.colorSecundario, marca.inicial, plan.composiciones, plan.escenario?.rubro, plan.ilustracionesIA, reel.registro, reel.pregunta, efectos, fps, reel.linea]);
+  }, [foto, paleta.luz, marca.colorMarca, marca.colorSecundario, marca.inicial, plan.composiciones, plan.escenario?.rubro, plan.ilustracionesIA, plan.marca, reel.registro, reel.pregunta, efectos, fps, reel.linea]);
+  const logoPerfil = listo?.logoPerfil ?? null;
+  const marcaConLogo = useMemo(() => (logoPerfil ? { ...marca, logoUrl: logoPerfil } : marca), [marca, logoPerfil]);
   const tramos = useMemo(() => (listo ? tramosIA(plan.ilustracionesIA, reel.linea, listo.ia) : []), [listo, plan.ilustracionesIA, reel.linea]);
   // Mientras la ilustración tapa todo, el mundo del kit no se dibuja.
   const tapaTodo = opacidadIA(tramos, frame) >= 1;
@@ -128,7 +135,7 @@ export function ReelIlustrado({ tiempos, plan, vozUrl, fotoUrl, tema, marca, pis
     <AbsoluteFill style={{ fontFamily: familiaDeFuente(tema.fuente), background: paleta.fondoProfundo, overflow: "hidden" }}>
       {listo && !tapaTodo && (
         <MundoConEmocion estado={estadoEmocion}>
-          <MundoIlustrado frame={frame} fps={fps} reel={reel} paleta={paleta} tema={tema} marca={marca} fotoUrl={listo.foto} recursos={listo.recursos} imagenesKit={listo.kit} />
+          <MundoIlustrado frame={frame} fps={fps} reel={reel} paleta={paleta} tema={tema} marca={marcaConLogo} fotoUrl={listo.foto} recursos={listo.recursos} imagenesKit={listo.kit} />
         </MundoConEmocion>
       )}
       {listo && <CapaIlustracionIA tramos={tramos} frame={frame} fps={fps} />}

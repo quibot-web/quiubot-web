@@ -3,6 +3,8 @@
 // (lo nombrado ocupa >= 50 % de la pantalla), qué acciones tiene y qué se
 // ve (para el control de calidad por visión).
 import { ANILLO, COLLAR, PIEDRA_PRECIOSA, PULSERA } from "./dibujoJoyas";
+import { BUSTO, CERTIFICADO, ESTUCHE, VITRINA_JOYAS } from "./dibujoJoyeria";
+import { esLugarDeNegocio, type VestidoMarca } from "./vestidoMarca";
 import type { Rect } from "../motor/geometria";
 import {
   COLORES_ROPA,
@@ -16,7 +18,7 @@ import {
   type ColorRopa,
   type ComposicionKit,
   type ObjetoKit,
-  type Pared,
+  type ColorPared,
   type PersonajeKit,
   type Peinado,
   type Pose,
@@ -52,6 +54,7 @@ export const ISLA_KIT: Record<Fondo, { ancho: number; alto: number }> = {
   pasteleria: { ancho: SALON.ancho, alto: SALON.alto },
   tienda_belleza: { ancho: SALON.ancho, alto: SALON.alto },
   estudio: { ancho: SALON.ancho, alto: SALON.alto },
+  joyeria: { ancho: SALON.ancho, alto: SALON.alto },
 };
 
 export const POS_X = { izquierda: 360, centro_izquierda: 740, centro: 1100, centro_derecha: 1460, derecha: 1840 } as const;
@@ -128,7 +131,8 @@ export type PersonajeUbicado = { per: PersonajeKit; aspecto: AspectoPersonaje; p
   centroPaso?: number;
 };
 export type ObjetoUbicado = { obj: ObjetoKit; rect: Rect | null }; // null: en la mano de alguien
-export type ComposicionUbicada = { c: ComposicionKit; pared: Pared; isla: { ancho: number; alto: number }; personajes: PersonajeUbicado[]; objetos: ObjetoUbicado[] };
+// marca: el kit vestido con la marca (lo copia el plan); sin marca, el kit de siempre.
+export type ComposicionUbicada = { c: ComposicionKit; pared: ColorPared; marca?: VestidoMarca | null; isla: { ancho: number; alto: number }; personajes: PersonajeUbicado[]; objetos: ObjetoUbicado[] };
 
 // Tamaño base de cada objeto en el mundo (antes del plano: atrás, 0,8).
 const TAM_BASE: Record<TipoObjeto, { ancho: number; alto: number }> = {
@@ -166,6 +170,11 @@ const TAM_BASE: Record<TipoObjeto, { ancho: number; alto: number }> = {
   collar: COLLAR,
   pulsera: PULSERA,
   piedra_preciosa: PIEDRA_PRECIOSA,
+  vitrina_joyas: VITRINA_JOYAS,
+  busto: BUSTO,
+  estuche: { ancho: ESTUCHE.ancho * 1.1, alto: ESTUCHE.alto * 1.1 },
+  estuche_vacio: { ancho: ESTUCHE.ancho * 1.1, alto: ESTUCHE.alto * 1.1 },
+  certificado: CERTIFICADO,
 };
 function tamObjeto(o: ObjetoKit, plano: "frente" | "fondo" = o.plano): { ancho: number; alto: number } {
   const t = TAM_BASE[o.tipo];
@@ -174,7 +183,12 @@ function tamObjeto(o: ObjetoKit, plano: "frente" | "fondo" = o.plano): { ancho: 
   return { ancho: t.ancho * k, alto: t.alto * k };
 }
 
-export function ubicarComposicion(c: ComposicionKit, semilla: string, variedad?: Partial<Variedad>): ComposicionUbicada {
+export function ubicarComposicion(c: ComposicionKit, semilla: string, variedad?: Partial<Variedad>, marca?: VestidoMarca | null): ComposicionUbicada {
+  // En el negocio de la marca: quien atiende (vendedor o dueño del negocio)
+  // lleva el uniforme de la marca; los clientes, su ropa.
+  const deNegocio = !!marca && esLugarDeNegocio(c.fondo);
+  const atiende = (t: TipoPersonaje) => t === "vendedor" || t === "vendedora" || t === "emprendedor" || t === "emprendedora";
+  const uniforme = (a: AspectoPersonaje): AspectoPersonaje => (deNegocio && atiende(a.tipo) ? { ...a, ropaHex: marca!.colores.uniforme } : a);
   const ropas = ropasDePaleta(variedad?.paleta);
   const objetos = ubicarObjetos(c);
   const personajes = c.personajes.map((per, i): PersonajeUbicado => {
@@ -190,13 +204,14 @@ export function ubicarComposicion(c: ComposicionKit, semilla: string, variedad?:
       const ws = SILLA.ancho * ESCALA[plano];
       const hs = SILLA.alto * ESCALA[plano];
       const silla = { x: cx - ws / 2, y: pupitre.y + pupitre.alto - hs - 20 * ESCALA[plano], ancho: ws, alto: hs };
-      return { per, aspecto: aspectoDe(per, semilla, i, ropas), p, cx, pies, escala, espejo: per.mira === "izquierda", sentado: { pupitre, silla, mueble: asiento!.obj.tipo } };
+      return { per, aspecto: uniforme(aspectoDe(per, semilla, i, ropas)), p, cx, pies, escala, espejo: per.mira === "izquierda", sentado: { pupitre, silla, mueble: asiento!.obj.tipo } };
     }
     const escala = ESCALA[per.plano] * ESCALA_TIPO[per.tipo];
-    return { per, aspecto: aspectoDe(per, semilla, i, ropas), p, cx: POS_X[per.posicion], pies: PIES[per.plano], escala, espejo: per.mira === "izquierda" };
+    return { per, aspecto: uniforme(aspectoDe(per, semilla, i, ropas)), p, cx: POS_X[per.posicion], pies: PIES[per.plano], escala, espejo: per.mira === "izquierda" };
   });
-  const pared = c.pared ?? variedad?.pared ?? elegir(["crema", "menta", "celeste", "durazno"] as const, hashTexto(`${semilla}:${c.id}`));
-  return { c, pared, isla: ISLA_KIT[c.fondo], personajes, objetos };
+  // La pared del negocio de la marca: su tinte (la del resto, la variedad).
+  const pared: ColorPared = deNegocio ? (marca!.colores.pared as ColorPared) : (c.pared ?? variedad?.pared ?? elegir(["crema", "menta", "celeste", "durazno"] as const, hashTexto(`${semilla}:${c.id}`)));
+  return { c, pared, ...(marca ? { marca } : {}), isla: ISLA_KIT[c.fondo], personajes, objetos };
 }
 
 function ubicarObjetos(c: ComposicionKit): ObjetoUbicado[] {

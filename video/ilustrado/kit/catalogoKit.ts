@@ -86,7 +86,9 @@ export type Accesorio = (typeof ACCESORIOS)[number];
 
 // ---------- Lugares ----------
 // Tanda 3 (30 nov 2026): pastelería y tienda de belleza.
-export const FONDOS = ["salon", "tienda", "cocina", "calle", "tienda_ropa", "pasteleria", "tienda_belleza", "estudio"] as const;
+// Paquete joyería (2 dic 2026): la joyería por dentro (lugar principal de las
+// marcas de joyas).
+export const FONDOS = ["salon", "tienda", "cocina", "calle", "tienda_ropa", "pasteleria", "tienda_belleza", "estudio", "joyeria"] as const;
 export type Fondo = (typeof FONDOS)[number];
 export const NOMBRE_FONDO: Record<Fondo, string> = {
   salon: "un salón de clases",
@@ -97,6 +99,7 @@ export const NOMBRE_FONDO: Record<Fondo, string> = {
   pasteleria: "una pastelería por dentro (repisas con tortas y postres, horno, lámparas colgantes, puerta de vidrio)",
   tienda_belleza: "una tienda de belleza y cosméticos por dentro (estantería de cremas y frascos, tocador con espejo y luces, puerta de vidrio)",
   estudio: "un estudio de grabación (pared lisa con luz suave, fondo de papel, luces en sus pies, un aro de luz y un trípode)",
+  joyeria: "una joyería por dentro (vitrinas de pared iluminadas con joyas, espejo ovalado, lámparas doradas, letrero de la marca, puerta de vidrio)",
 };
 // Luz del lugar: de día (por defecto) o de noche (ventanas oscuras, lámparas
 // encendidas, luz cálida y sombras suaves). La pide la narración: "noche",
@@ -106,6 +109,10 @@ export type Luz = (typeof LUCES)[number];
 // Colores de pared que rotan entre reels (variedad, mismo estilo).
 export const PAREDES = { crema: "#EFE3CC", menta: "#D4E8DA", celeste: "#D6E4F0", durazno: "#F2D9C4" } as const;
 export type Pared = keyof typeof PAREDES;
+// Kit vestido con la marca: la pared del negocio va en el tinte de la marca
+// (un hex) en vez de uno de los cuatro de la variedad.
+export type ColorPared = Pared | `#${string}`;
+export const hexPared = (p: ColorPared): string => (p.startsWith("#") ? p : PAREDES[p as Pared]);
 
 // Dónde va cada cosa dentro del lugar (la IA elige la casilla, no píxeles).
 export const POSICIONES = ["izquierda", "centro_izquierda", "centro", "centro_derecha", "derecha"] as const;
@@ -121,6 +128,9 @@ export const TIPOS_OBJETO = [
   "vitrina_postres", "horno", "postre", "crema", "labial", "tocador", "aro_de_luz", "tripode", "billetes", "monedas", "billetera", "caja_registradora", "caneca",
   // Tanda joyería (2 dic 2026).
   "anillo", "collar", "pulsera", "piedra_preciosa",
+  // Paquete joyería (2 dic 2026). El certificado solo si la marca escribió
+  // que lo entrega (lo revisa el validador del plan).
+  "vitrina_joyas", "busto", "estuche", "estuche_vacio", "certificado",
 ] as const;
 export type TipoObjeto = (typeof TIPOS_OBJETO)[number];
 export const NOMBRE_OBJETO: Record<TipoObjeto, string> = {
@@ -157,17 +167,22 @@ export const NOMBRE_OBJETO: Record<TipoObjeto, string> = {
   collar: "un collar de oro con un dije de esmeralda",
   pulsera: "una pulsera (manilla) de cuentas de colores",
   piedra_preciosa: "una piedra preciosa (esmeralda o diamante)",
+  vitrina_joyas: "una vitrina mostrador de vidrio iluminada, con joyas sobre terciopelo (se atiende detrás)",
+  busto: "un busto de terciopelo que luce un collar (va sobre la vitrina o el mostrador)",
+  estuche: "un estuche de joya abierto con un anillo adentro (el empaque de la marca)",
+  estuche_vacio: "un estuche de joya abierto y VACÍO (la joya no está: se perdió o se la llevaron)",
+  certificado: "un certificado de garantía de la joya (papel con sello y cinta, sin texto)",
 };
 // Muebles: van en el piso; encima ("sobre") se pueden poner cosas, y en la
 // mesa y el pupitre alguien se puede sentar.
-export const MUEBLES = ["pupitre", "mostrador", "vitrina", "mesa"] as const satisfies readonly TipoObjeto[];
+export const MUEBLES = ["pupitre", "mostrador", "vitrina", "mesa", "vitrina_joyas"] as const satisfies readonly TipoObjeto[];
 // Muebles con una superficie para poner cosas encima ("sobre").
-export const CON_SUPERFICIE = ["mostrador", "vitrina", "mesa", "tocador"] as const satisfies readonly TipoObjeto[];
+export const CON_SUPERFICIE = ["mostrador", "vitrina", "mesa", "tocador", "vitrina_joyas"] as const satisfies readonly TipoObjeto[];
 export const PARA_SENTARSE = ["pupitre", "mesa"] as const satisfies readonly TipoObjeto[];
 // Lo que alguien puede tener en la mano o poner sobre un mueble.
-export const DE_MANO = ["dibujo", "dulces", "torta", "helado", "caja", "bolsa", "celular", "postre", "crema", "labial", "billetes", "monedas", "billetera", "anillo", "collar", "pulsera", "piedra_preciosa"] as const satisfies readonly TipoObjeto[];
+export const DE_MANO = ["dibujo", "dulces", "torta", "helado", "caja", "bolsa", "celular", "postre", "crema", "labial", "billetes", "monedas", "billetera", "anillo", "collar", "pulsera", "piedra_preciosa", "estuche", "estuche_vacio", "certificado"] as const satisfies readonly TipoObjeto[];
 // Van encima de un mueble, nunca en la mano (pesan o son fijos).
-export const SOLO_SOBRE = ["caja_registradora"] as const satisfies readonly TipoObjeto[];
+export const SOLO_SOBRE = ["caja_registradora", "busto"] as const satisfies readonly TipoObjeto[];
 // De pie en el piso (no son muebles: nada va encima).
 export const DE_PISO = ["horno", "vitrina_postres", "aro_de_luz", "tripode", "caneca"] as const satisfies readonly TipoObjeto[];
 export const VEHICULOS = ["moto", "carro"] as const satisfies readonly TipoObjeto[];
@@ -177,15 +192,17 @@ export const LUGARES_DE_OBJETO: Partial<Record<TipoObjeto, readonly Fondo[]>> = 
   pupitre: ["salon"],
   moto: ["calle"],
   carro: ["calle"],
-  mostrador: ["tienda", "cocina", "tienda_ropa", "pasteleria", "tienda_belleza"],
-  vitrina: ["tienda", "cocina", "calle"],
+  mostrador: ["tienda", "cocina", "tienda_ropa", "pasteleria", "tienda_belleza", "joyeria"],
+  vitrina: ["tienda", "cocina", "calle", "joyeria"],
+  vitrina_joyas: ["joyeria"],
+  busto: ["joyeria", "tienda_ropa", "tienda_belleza"],
   perchero: ["tienda_ropa"],
   mesa_ropa: ["tienda_ropa"],
   vitrina_postres: ["pasteleria"],
   horno: ["pasteleria", "cocina"],
   tocador: ["tienda_belleza"],
-  aro_de_luz: ["tienda_belleza", "tienda_ropa", "pasteleria", "tienda", "cocina", "salon", "estudio"],
-  tripode: ["tienda_belleza", "tienda_ropa", "pasteleria", "tienda", "cocina", "salon", "estudio"],
+  aro_de_luz: ["tienda_belleza", "tienda_ropa", "pasteleria", "tienda", "cocina", "salon", "estudio", "joyeria"],
+  tripode: ["tienda_belleza", "tienda_ropa", "pasteleria", "tienda", "cocina", "salon", "estudio", "joyeria"],
 };
 export const MOTIVOS_DIBUJO = ["sol_casa", "flor", "gato", "arcoiris", "arbol", "cohete", "pez", "corazon", "mariposa", "barco", "estrella", "perro"] as const;
 export type MotivoDibujo = (typeof MOTIVOS_DIBUJO)[number];
@@ -258,6 +275,11 @@ export const VERBOS_OBJETO: Record<TipoObjeto, Record<string, string>> = {
   collar: { aparece: "aparece el collar", destaca: "el collar brilla" },
   pulsera: { aparece: "aparece la pulsera", destaca: "la pulsera brilla" },
   piedra_preciosa: { aparece: "aparece la piedra preciosa", destaca: "la piedra preciosa brilla" },
+  vitrina_joyas: { destaca: "las joyas de la vitrina brillan" },
+  busto: { destaca: "el collar del busto brilla" },
+  estuche: { aparece: "aparece el estuche", destaca: "el anillo del estuche brilla" },
+  estuche_vacio: { aparece: "aparece el estuche vacío", destaca: "el estuche vacío se resalta (no tiene nada adentro)" },
+  certificado: { aparece: "aparece el certificado", destaca: "el sello del certificado brilla" },
   torta: { aparece: "aparece la torta", destaca: "la torta brilla", a_la_basura: "la torta vuela a la caneca de basura (tiene que haber una caneca)" },
 };
 

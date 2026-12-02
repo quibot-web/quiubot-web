@@ -34,12 +34,13 @@ export function composicionDeLaPregunta(plan: Pick<PlanIlustrado, "composiciones
   const c: ComposicionKit = {
     id: ID_PREGUNTA,
     fondo: base.c.fondo,
-    pared: base.pared,
+    // La pared de la variedad; la del negocio de la marca la vuelve a poner ubicarComposicion.
+    ...(base.pared.startsWith("#") ? {} : { pared: base.pared as Exclude<typeof base.pared, `#${string}`> }),
     ...(base.c.luz ? { luz: base.c.luz } : {}),
     personajes: [{ id: ID_PROTA, tipo: a.tipo, posicion: "centro", plano: "frente", mira: "derecha", pose: "pensar", expresion: "atento", piel: a.piel, pelo: a.pelo, peinado: a.peinado, ropa: a.ropa, ropa2: a.ropa2, accesorio: a.accesorio }],
     objetos: [],
   };
-  const cu = ubicarComposicion(c, semilla);
+  const cu = ubicarComposicion(c, semilla, undefined, base.marca);
   cu.personajes[0].aspecto = a;
   return cu;
 }

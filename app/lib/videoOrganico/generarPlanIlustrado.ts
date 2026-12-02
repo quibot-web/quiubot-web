@@ -10,6 +10,8 @@ import { construirPromptPlanIlustrado } from "@/video/ilustrado/promptPlanIlustr
 import { elegirVariedad, type HuellaVisual } from "@/video/ilustrado/kit/variedad";
 import { aplicarElenco, fichaDistinta, tipoDelProta, type Elenco, type FichaKit } from "@/video/ilustrado/kit/elenco";
 import { esAdulto } from "@/video/ilustrado/kit/catalogoKit";
+import type { VestidoMarca } from "@/video/ilustrado/kit/vestidoMarca";
+import { MARCA_ENTREGA_CERTIFICADO } from "@/video/ilustrado/motor/validarPlan";
 
 // "historial": los problemas de CADA intento (se registran todos, no solo el último).
 export type ResultadoPlanIlustrado =
@@ -23,14 +25,19 @@ export async function generarPlanIlustrado(
   // soloKit: cada frase con una composición del kit o el celular (cuando se
   // nombra la pantalla); elenco: la ficha del protagonista elegido (si no
   // hay, se arma una distinta a las de historialFichas).
-  opciones: { conKit?: boolean; soloKit?: boolean; elenco?: Elenco | null; historialFichas?: FichaKit[]; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria } = {}
+  // marca: el kit vestido con la marca (lugar principal; se copia al plan).
+  // fuentesReales: lo que el usuario y la marca escribieron (el certificado
+  // solo si la marca dice que lo entrega). Sin fuentes: ninguno.
+  opciones: { conKit?: boolean; soloKit?: boolean; elenco?: Elenco | null; historialFichas?: FichaKit[]; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria; marca?: VestidoMarca | null; fuentesReales?: string } = {}
 ): Promise<ResultadoPlanIlustrado> {
   const historialVisual = opciones.historial ?? [];
   let errores: string[] | undefined;
   const historial: string[][] = [];
   for (let intento = 1; intento <= maxIntentos; intento++) {
     const elencoPrompt = opciones.elenco ? { prota: { tipo: opciones.elenco.prota.tipo, nombre: opciones.elenco.prota.nombre }, secundarios: (opciones.elenco.secundarios ?? []).map((x) => ({ tipo: x.tipo, nombre: x.nombre })) } : undefined;
-    const respuesta = await llamarIA(construirPromptPlanIlustrado(escenas, errores, { conKit: opciones.conKit, soloKit: opciones.soloKit, elenco: elencoPrompt, historial: historialVisual, opcionesDeHistoria: opciones.opcionesDeHistoria }));
+    const fuentesReales = opciones.fuentesReales ?? "";
+    const marcaPrompt = { lugar: opciones.marca?.lugar ?? null, entregaCertificado: MARCA_ENTREGA_CERTIFICADO.test(fuentesReales) };
+    const respuesta = await llamarIA(construirPromptPlanIlustrado(escenas, errores, { conKit: opciones.conKit, soloKit: opciones.soloKit, elenco: elencoPrompt, historial: historialVisual, opcionesDeHistoria: opciones.opcionesDeHistoria, marca: marcaPrompt }));
     let crudo: unknown;
     try {
       crudo = JSON.parse(respuesta);
@@ -47,7 +54,7 @@ export async function generarPlanIlustrado(
     let candidato: unknown = sinEmocionesFalsas.plan;
     let ajustes: string[] = [...forma.ajustes, ...sinEmocionesFalsas.ajustes];
     // Problemas de ritmo (huecos entre acciones o al final del reel): se arreglan solos.
-    const reglas = { historial: historialVisual, opcionesDeHistoria: opciones.opcionesDeHistoria, soloKit: opciones.soloKit, conProta: opciones.soloKit };
+    const reglas = { historial: historialVisual, opcionesDeHistoria: opciones.opcionesDeHistoria, soloKit: opciones.soloKit, conProta: opciones.soloKit, marca: opciones.marca ?? null, fuentesReales };
     if (validarPlanIlustrado(candidato, escenas, reglas).every((p) => /ningún cambio/.test(p))) {
       const reparado = repararRitmoPorPalabras(candidato as PlanIlustrado, escenas);
       candidato = reparado.plan;
@@ -59,7 +66,8 @@ export async function generarPlanIlustrado(
       // que no repiten los de los últimos reels de la cuenta.
       // Escenario (rubro, mensajes): lo pone el código según la voz.
       const escenario = escenarioDeNarracion(escenas);
-      const base = { ...(candidato as PlanIlustrado), variedad: elegirVariedad(historialVisual, escenas.map((e) => e.narracion).join(" ")), ...(escenario ? { escenario } : {}) };
+      // Kit vestido con la marca: lo copia el plan (el render no vuelve a leer la base).
+      const base = { ...(candidato as PlanIlustrado), variedad: elegirVariedad(historialVisual, escenas.map((e) => e.narracion).join(" ")), ...(escenario ? { escenario } : {}), ...(opciones.marca ? { marca: opciones.marca } : {}) };
       // Elenco: la ficha elegida, o una nueva distinta a las de reels de
       // otras series. Solo en modo solo kit.
       // En una pastelería, la protagonista nueva lleva delantal.
@@ -99,7 +107,7 @@ export async function planTrasRegenerarVoz<G extends { escenas: { id: string; na
   if (guion.ilustrado && validarPlanIlustrado(soloHistoria(guion.ilustrado), historia).length === 0) return { guion: { ...guion, ilustrado: ajustar(guion.ilustrado) }, estado: "se_mantiene" };
   if (opciones.activo) {
     // Plan nuevo, mismo elenco (la misma persona aunque cambie la historia).
-    const r = await generarPlanIlustrado(historia, opciones.llamarIA, 3, { conKit: true, soloKit: true, elenco: guion.ilustrado?.elenco ?? null });
+    const r = await generarPlanIlustrado(historia, opciones.llamarIA, 3, { conKit: true, soloKit: true, elenco: guion.ilustrado?.elenco ?? null, marca: guion.ilustrado?.marca ?? null });
     // Se conserva la variedad que ya tenía la pieza (pared, paleta, cámara).
     // Plan nuevo: se conservan las ilustraciones de las frases sin cambios.
     if (r.ok) return { guion: { ...guion, ilustrado: ajustar({ ...r.plan, ...(guion.ilustrado?.ilustracionesIA ? { ilustracionesIA: guion.ilustrado.ilustracionesIA } : {}), ...(guion.ilustrado?.variedad ? { variedad: guion.ilustrado.variedad } : {}), ...(escenarioDeNarracion(narraciones) ? { escenario: escenarioDeNarracion(narraciones) } : {}) }) }, estado: "replanificado" };

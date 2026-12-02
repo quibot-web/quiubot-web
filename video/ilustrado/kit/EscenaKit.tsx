@@ -5,12 +5,13 @@
 // cartelera según las acciones amarradas a las palabras (d).
 /* eslint-disable @next/next/no-img-element -- dibujos del video, no páginas */
 import { ANILLO, COLLAR, PIEDRA_PRECIOSA, PULSERA } from "./dibujoJoyas";
+import { CERTIFICADO, ESTUCHE } from "./dibujoJoyeria";
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useDelayRender } from "remotion";
 import { rampa, latido, primero } from "../motor/animacion";
 import type { DisparosEscena } from "../motor/plan";
 import { seTocan, type Rect } from "../motor/geometria";
-import { PAREDES, VERBOS_PERSONAJE, type Expresion, type Pose } from "./catalogoKit";
+import { hexPared, VERBOS_PERSONAJE, type Expresion, type Pose } from "./catalogoKit";
 import { ID_TODOS, aIsla, casillaHuecoEnIsla, centroDePaso, destinoDeVuelo, enCamino, rectCabezaTorso, hashTexto, rectElemento, rectPersonaje, type ComposicionUbicada, type PersonajeUbicado } from "./composicion";
 import { AFUERA_DE_NOCHE, BOLSA, CAJA, CELULAR, HELADO, TORTA, VENTANA_COCINA_X, coloresEntorno } from "./dibujoLugares";
 import { BILLETERA, BILLETES, CAJA_REGISTRADORA, CAPA_NOCHE, CREMA, HORNO, LABIAL, MONEDAS, POSTRE, TRIPODE } from "./dibujoTanda3";
@@ -458,6 +459,9 @@ const FORMA_EN_MANO = {
   collar: { ...COLLAR, ax: 0.5, ay: 0.12, k: 0.85 },
   pulsera: { ...PULSERA, ax: 0.5, ay: 0.5, k: 0.85 },
   piedra_preciosa: { ...PIEDRA_PRECIOSA, ax: 0.5, ay: 0.55, k: 0.8 },
+  estuche: { ...ESTUCHE, ax: 0.5, ay: 0.6, k: 0.9 },
+  estuche_vacio: { ...ESTUCHE, ax: 0.5, ay: 0.6, k: 0.9 },
+  certificado: { ...CERTIFICADO, ax: 0.5, ay: 0.6, k: 0.85 },
 } as const;
 type DeMano = keyof typeof FORMA_EN_MANO;
 const esDeMano = (t: string): t is DeMano => t in FORMA_EN_MANO;
@@ -530,7 +534,7 @@ export function PuertaEnPantalla({ cu, frame, fps, d, imagenes, objetivos, ancho
   if (opacidad <= 0) return null;
   const vista = { x: centro.x - ancho / 2 / escala, y: centro.y - alto / 2 / escala, ancho: ancho / escala, alto: alto / escala };
   return (
-    <div style={{ position: "absolute", left: 0, top: 0, width: ancho, height: alto, opacity: opacidad, background: PAREDES[cu.pared], overflow: "hidden" }}>
+    <div style={{ position: "absolute", left: 0, top: 0, width: ancho, height: alto, opacity: opacidad, background: hexPared(cu.pared), overflow: "hidden" }}>
       <div style={{ position: "absolute", left: ancho / 2, top: alto / 2, width: 0, height: 0, transformOrigin: "0 0", transform: `scale(${escala}) translate(${-centro.x}px, ${-centro.y}px)` }}>
         <EscenaKit cu={cu} frame={frame} fps={fps} d={d} imagenes={imagenes} objetivos={objetivos} vista={vista} />
       </div>

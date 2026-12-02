@@ -158,7 +158,7 @@ export type PersonajePortada = { id: string; etiqueta: string; aspecto: AspectoP
 // el aspecto exacto con que se dibujan (misma semilla que el reel). El
 // protagonista primero.
 export function personajesDelPlan(plan: PlanIlustrado, semilla: string): PersonajePortada[] {
-  const registro = crearRegistro(plan.composiciones ?? [], semilla, { variedad: plan.variedad, caminantes: caminantesDePlan(plan), ambiente: false });
+  const registro = crearRegistro(plan.composiciones ?? [], semilla, { variedad: plan.variedad, caminantes: caminantesDePlan(plan), ambiente: false, marca: plan.marca });
   const nombres = new Map<string, string>();
   if (plan.elenco) {
     nombres.set(ID_PROTA, plan.elenco.prota.nombre);
@@ -202,6 +202,9 @@ const NOMBRES_OBJETO: Record<ObjetoPortada, RegExp> = {
   collar: /\b(collar(es)?|cadenas?)\b/gi,
   pulsera: /\b(pulseras?|manillas?|brazaletes?)\b/gi,
   piedra_preciosa: /\b(esmeraldas?|diamantes?|piedras? preciosas?|gemas?)\b/gi,
+  estuche: /\b(estuches?|cajitas? de (la )?joya)\b(?! vac[ií]o)/gi,
+  estuche_vacio: /\b(estuches?|cajitas?) vac[ií]os?\b/gi,
+  certificado: /\b(certificados?)\b/gi,
 };
 // El objeto más nombrado en la narración; a igual cantidad, el que más
 // acciones tiene en el plan (el de la acción principal). Sin menciones ni

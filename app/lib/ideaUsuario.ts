@@ -135,6 +135,37 @@ const OFERTAS_SIN_NUMERO: { etiqueta: string; patron: RegExp }[] = [
 const soloDigitos = (s: string) => s.replace(/[^\d]/g, "");
 const compacto = (s: string) => s.replace(/\s+/g, "");
 
+// Joyería (2 dic 2026): kilataje, material, piedras y certificado solo si
+// la marca los escribió. "18k" vale si la marca escribió "18 k", "18K" o
+// "18 kilates" (mismo número); la frase hecha ("regla de oro", "vale
+// oro") no es un material.
+const FRASES_CON_ORO = /\b(regla|mina|oportunidad|edad|bodas|medalla|coraz[oó]n|olla|gallina|huevos?|pico|minuto|tiempo|silencio|era) de oro\b|\bvale(n)? (su peso en )?oro\b|\bcomo oro\b|\bde oro (para|en) (tu|su|el|la)\b/g;
+// Con la palabra "kilates" o pegado a "oro" ("10k seguidores" no es kilataje).
+const KILATAJE = /\b(\d{1,2})\s?(?:kilates?|quilates?)\b|\boro (?:de )?(\d{1,2})\s?(?:k|kt)(?![a-z])|\b(\d{1,2})\s?(?:k|kt) (?:de )?oro\b/g;
+const MATERIALES_JOYERIA: { etiqueta: string; patron: RegExp; enFuentes: RegExp }[] = [
+  { etiqueta: "oro", patron: /\boro\b/, enFuentes: /\boro\b/ },
+  { etiqueta: "plata 925 / de ley", patron: /\bplata (?:925|de ley|esterlina)\b/, enFuentes: /\bplata (?:925|de ley|esterlina)\b/ },
+  { etiqueta: "laminado o enchapado", patron: /\b(?:laminad[oa]s?|enchapad[oa]s?|chapad[oa]s?|ba[nñ]o de oro|rodinad[oa]s?)\b/, enFuentes: /\b(?:laminad|enchapad|chapad|ba[nñ]o de oro|rodinad)/ },
+  { etiqueta: "acero o titanio", patron: /\bacero (?:inoxidable|quir[uú]rgico)\b|\btitanio\b/, enFuentes: /\bacero (?:inoxidable|quir[uú]rgico)\b|\btitanio\b/ },
+  { etiqueta: "esmeralda", patron: /\besmeraldas?\b/, enFuentes: /\besmeraldas?\b/ },
+  { etiqueta: "diamante", patron: /\bdiamantes?\b/, enFuentes: /\bdiamantes?\b/ },
+  { etiqueta: "rubí o zafiro", patron: /\brub[ií](?:es)?\b|\bzafiros?\b/, enFuentes: /\brub[ií](?:es)?\b|\bzafiros?\b/ },
+  { etiqueta: "perla", patron: /\bperlas?\b/, enFuentes: /\bperlas?\b/ },
+  { etiqueta: "piedra natural", patron: /\b(?:esmeraldas?|diamantes?|piedras?|gemas?) naturales?\b/, enFuentes: /\bnaturales?\b/ },
+  { etiqueta: "certificado", patron: /\bcertificad[oa]s?\b|\bcertificaci[oó]n\b/, enFuentes: /\bcertificad|\bcertificaci/ },
+];
+const numeroKilates = (m: RegExpMatchArray) => Number(m[1] ?? m[2] ?? m[3]);
+const kilatesDe = (t: string) => new Set([...t.matchAll(KILATAJE)].map(numeroKilates));
+export function detectarMaterialesInventados(textosGuion: string[], fuentesReales: string): string[] {
+  const guion = normalizar(textosGuion.join(" \n ")).replace(FRASES_CON_ORO, " ");
+  const fuentes = normalizar(fuentesReales);
+  const problemas: string[] = [];
+  const kilatesFuentes = kilatesDe(fuentes);
+  for (const m of guion.matchAll(KILATAJE)) if (!kilatesFuentes.has(numeroKilates(m))) problemas.push(`el guion dice "${m[0].trim()}" (kilataje) y la marca no escribió ese kilataje -- no lo inventes`);
+  for (const { etiqueta, patron, enFuentes } of MATERIALES_JOYERIA) if (patron.test(guion) && !enFuentes.test(fuentes)) problemas.push(`el guion dice "${etiqueta}" (material o certificado de la joya) y la marca no lo escribió en sus datos -- no lo afirmes`);
+  return [...new Set(problemas)];
+}
+
 export function detectarDatosInventados(textosGuion: string[], fuentesReales: string): string[] {
   // Se busca en el texto en minúsculas CON tildes (los patrones aceptan
   // las dos formas) para que el motivo muestre lo que dice el guion; se
@@ -155,6 +186,7 @@ export function detectarDatosInventados(textosGuion: string[], fuentesReales: st
   for (const { etiqueta, patron } of OFERTAS_SIN_NUMERO) {
     if (patron.test(guion) && !patron.test(fuentes)) problemas.push(`el guion promete "${etiqueta}" y eso no lo escribió el usuario ni está en los datos de la marca -- no lo inventes`);
   }
+  problemas.push(...detectarMaterialesInventados(textosGuion, fuentesReales));
   return [...new Set(problemas)];
 }
 

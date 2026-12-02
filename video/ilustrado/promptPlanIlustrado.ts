@@ -2,6 +2,7 @@
 // validada, la IA elige por cada frase qué escena del catálogo se ve y
 // qué palabra dispara cada acción. Puro (lo prueba promptPlanIlustrado.test.ts).
 import { catalogoKitTexto } from "./kit/promptKit";
+import type { Fondo } from "./kit/catalogoKit";
 import { textoVariedadParaPrompt, type HuellaVisual } from "./kit/variedad";
 import { accionesDisponiblesTexto, MAX_PALABRAS_SIN_ACCION, MIN_PALABRAS_ENTRE_ISLAS, MIN_PALABRAS_POR_PANTALLA, type OpcionesDeHistoria } from "./motor/validarPlan";
 
@@ -43,7 +44,10 @@ export type ElencoParaPrompt = { prota?: { tipo: string; nombre: string }; secun
 // historial: huellas de los últimos reels de la cuenta (variedad).
 // opcionesDeHistoria: en una historia narrada, las frases de la opción A y
 // de la opción B (cada una con su propia escena, ver validarPlan).
-export function construirPromptPlanIlustrado(escenas: { id: string; narracion: string }[], erroresPrevios?: string[], opciones: { conKit?: boolean; soloKit?: boolean; elenco?: ElencoParaPrompt; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria } = {}): string {
+// marca: el lugar principal de la marca (kit vestido); entregaCertificado:
+// la marca escribió que entrega certificado (si no, el certificado no va).
+export type MarcaParaPrompt = { lugar: Fondo | null; entregaCertificado: boolean } | null;
+export function construirPromptPlanIlustrado(escenas: { id: string; narracion: string }[], erroresPrevios?: string[], opciones: { conKit?: boolean; soloKit?: boolean; elenco?: ElencoParaPrompt; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria; marca?: MarcaParaPrompt } = {}): string {
   if (opciones.soloKit) return construirPromptSoloKit(escenas, erroresPrevios, opciones);
   const variedad = textoVariedadParaPrompt(opciones.historial ?? []);
   const frases = escenas
@@ -99,7 +103,7 @@ ${
 
 // Modo solo kit: cada frase es un LUGAR del kit con su protagonista (o el
 // celular cuando la frase habla de la pantalla). Sin objetos sueltos.
-function construirPromptSoloKit(escenas: { id: string; narracion: string }[], erroresPrevios: string[] | undefined, opciones: { elenco?: ElencoParaPrompt; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria }): string {
+function construirPromptSoloKit(escenas: { id: string; narracion: string }[], erroresPrevios: string[] | undefined, opciones: { elenco?: ElencoParaPrompt; historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria; marca?: MarcaParaPrompt }): string {
   const variedad = textoVariedadParaPrompt(opciones.historial ?? []);
   const frases = escenas.map((e) => `${e.id}: ${e.narracion.trim().split(/\s+/).filter(Boolean).map((p, i) => `[${i}]${p}`).join(" ")}`).join("\n");
   const prota = opciones.elenco?.prota;
@@ -133,7 +137,9 @@ REGLAS
 9. De 1 a 4 acciones por frase; cada acción en su propia palabra. El perfil (aparece, toque_seguir) solo en la última frase.
 10. Nunca inventes datos ni escribas texto para la pantalla.
 12. DE NOCHE: si la frase dice noche, madrugada o tarde-noche, la composición de esa frase lleva "luz": "noche"; la historia sigue de noche en las frases siguientes hasta que la voz cambie de momento (usa otra composición, con la misma gente, para el día).
-13. EL LUGAR DEL NEGOCIO es el de su rubro: ropa = tienda_ropa; tortas o postres = pasteleria; cremas, cosméticos o belleza = tienda_belleza. Nunca la "tienda" de frascos para esos negocios.${
+13. EL LUGAR DEL NEGOCIO es el de su rubro: ropa = tienda_ropa; tortas o postres = pasteleria; cremas, cosméticos o belleza = tienda_belleza; joyas = joyeria. Nunca la "tienda" de frascos para esos negocios.${opciones.marca?.lugar ? `
+14. EL NEGOCIO DE LA MARCA: cuando la historia pasa en el negocio, es el de la marca y va en "fondo": "${opciones.marca.lugar}" (su lugar principal, ya vestido con sus colores y su logo), salvo que la voz nombre otro negocio. Prefiere sus objetos propios${opciones.marca.lugar === "joyeria" ? ' (vitrina_joyas para atender, busto, estuche para entregar la joya)' : ""}.` : ""}
+15. CERTIFICADO: ${opciones.marca?.entregaCertificado ? 'la marca entrega certificado: puedes usar el objeto "certificado" cuando la voz lo nombre.' : 'la marca NO escribió que entrega certificado: nunca uses el objeto "certificado".'}${
     opciones.opcionesDeHistoria
       ? `
 11. DOS OPCIONES: la frase ${opciones.opcionesDeHistoria.a} es la opción A y la frase ${opciones.opcionesDeHistoria.b} es la opción B. Cada una se ilustra con SU PROPIA escena del kit: prota HACIENDO esa opción (una acción "prota.<verbo>" en una composición de esa frase), sin repetir composición ni escena entre las dos, y que se vean distintas. Ejemplo: "Opción A: guardar la plata" = composición con prota, la billetera en su mano y billetes sobre el mostrador: billetes.se_guardan en "guardar" y prota.feliz; "Opción B: un anuncio para que te escriban" = OTRA composición con prota y el celular en la mano (prota.mira_el_celular), luego la escena "feed" con la acción "aparece_anuncio" y la escena "chat" con "llega_mensaje" varias veces (el chat se llena). El cartel con A y B lo pone el código después, en la pregunta: no lo pongas tú.`

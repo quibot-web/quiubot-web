@@ -2,6 +2,7 @@
 
 import CampoIdea from "./CampoIdea";
 import MisPersonajes, { type PersonajeMarcaUI } from "./MisPersonajes";
+import MiKit from "./MiKit";
 import SelectorElenco from "./SelectorElenco";
 import { pareceHistoria } from "@/app/lib/historiaNarrada";
 import { useEffect, useState, useCallback } from "react";
@@ -359,6 +360,7 @@ export default function ContenidoPage() {
         )}
 
         {!avisoPlan && reelIlustrado && <MisPersonajes personajes={personajes} onCambio={setPersonajes} motivo={motivoPersonajes} />}
+        {!avisoPlan && reelIlustrado && <MiKit />}
         {!avisoPlan && <ColaDeRender piezasAprobadas={piezas.filter((p) => p.estado === "aprobada")} onPiezaLista={refrescar} />}
 
         {esMobile ? (

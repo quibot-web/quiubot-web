@@ -119,7 +119,8 @@ export function contrasteSuficiente(colorTexto: string, colorFondo: string, mini
 // "elegante y clasica") -- no es un enum, así que se clasifica por
 // palabras clave con "moderna" como respaldo si nada coincide.
 function clasificarEstiloFuente(textoLibre: string): EstiloFuente {
-  const t = textoLibre.toLowerCase();
+  // Sin tildes: "clásica" también es clásica (la tilde dejaba esas marcas en "moderna").
+  const t = textoLibre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (/impact|bold|fuerte|atrevid|urban|robust/.test(t)) return "impacto";
   if (/elegante|clasic|sofistic|lujos|refinad/.test(t)) return "elegante";
   if (/amigable|cercan|calid[oa]|juguet|redonde/.test(t)) return "amigable";

@@ -24,7 +24,7 @@ export function esExtra(id: string): boolean {
 // admite: chequeo extra del que llama (el registro verifica que la cartelera
 // siga teniendo un plano limpio con el extra puesto).
 // Otros lugares (tanda 2): gente de fondo, de pie, que encaja con el lugar.
-export const MIN_PERSONAJES: Record<Exclude<ComposicionKit["fondo"], "salon">, number> = { tienda: 3, calle: 3, cocina: 2, tienda_ropa: 2, pasteleria: 2, tienda_belleza: 2, estudio: 1 };
+export const MIN_PERSONAJES: Record<Exclude<ComposicionKit["fondo"], "salon">, number> = { tienda: 3, calle: 3, cocina: 2, tienda_ropa: 2, pasteleria: 2, tienda_belleza: 2, estudio: 1, joyeria: 2 };
 const EXTRAS_DE: Record<Exclude<ComposicionKit["fondo"], "salon">, PersonajeKit["tipo"][]> = {
   tienda: ["cliente", "abuela", "mama", "papa", "emprendedora"],
   calle: ["cliente", "papa", "abuela", "nino", "mama"],
@@ -33,6 +33,7 @@ const EXTRAS_DE: Record<Exclude<ComposicionKit["fondo"], "salon">, PersonajeKit[
   pasteleria: ["cliente", "mama", "abuela", "nina"],
   tienda_belleza: ["cliente", "mama", "abuela"],
   estudio: ["cliente"],
+  joyeria: ["cliente", "mama", "abuela"],
 };
 
 export function completarAmbiente(c: ComposicionKit, semilla: string, admite: (c: ComposicionKit) => boolean = () => true): ComposicionKit {

@@ -21,6 +21,7 @@ import { DISTANCIA_MAXIMA_PUERTA, caminoDe, posicionesCercaDeLaPuerta, problemas
 import { PUERTAS } from "../kit/dibujoLugares";
 import { esExtra } from "../kit/ambiente";
 import { planoLimpio } from "./camara";
+import { VestidoMarcaSchema, esLugarDeNegocio, type VestidoMarca } from "../kit/vestidoMarca";
 
 // escena: del catálogo o una composición del kit ("k_..."); que exista y
 // tenga la acción lo revisa problemasDelPlan con el registro del plan.
@@ -71,7 +72,9 @@ export const PlanIlustradoSchema = z
     // Historia narrada: los textos del cartel de opciones (los pone el código).
     opciones: z.object({ a: z.string().min(1).max(30), b: z.string().min(1).max(30), iconoA: z.enum(ICONOS_OPCION).optional(), iconoB: z.enum(ICONOS_OPCION).optional() }).strict().optional(),
     // Lo pone el código (escenarioDeNarracion).
-    escenario: z.object({ rubro: z.enum(["ropa", "pasteleria", "belleza"]).optional(), mensajes: z.boolean().optional() }).strict().optional(),
+    escenario: z.object({ rubro: z.enum(["ropa", "pasteleria", "belleza", "joyeria"]).optional(), mensajes: z.boolean().optional() }).strict().optional(),
+    // Kit vestido con la marca (lo pone el código; solo cuentas del reel ilustrado).
+    marca: VestidoMarcaSchema.optional(),
   })
   .strict();
 
@@ -107,11 +110,15 @@ export const HABLA_DE_PASTELERIA = /\b(tortas?|pasteler[ií]as?|pasteles?|postre
 export const HABLA_DE_BELLEZA = /\b(cosm[eé]ticos?|cremas?|maquillajes?|belleza|labiales?|skincare|cuidado de la piel|perfumes?|serums?|sérums?)\b/i;
 // Lo que la voz dice de la hora: de noche, los lugares van con "luz": "noche".
 export const HABLA_DE_NOCHE = /\b(noches?|nocturn[oa]s?|madrugadas?|anochec\w*|medianoche)\b/i;
-export function rubroDeTexto(t: string): "ropa" | "pasteleria" | "belleza" | undefined {
-  return HABLA_DE_ROPA.test(t) ? "ropa" : HABLA_DE_PASTELERIA.test(t) ? "pasteleria" : HABLA_DE_BELLEZA.test(t) ? "belleza" : undefined;
+// Joyería (paquete joyería, 2 dic 2026): solo palabras del negocio (un
+// "anillo de la abuela" en la cocina no hace de la historia una joyería).
+export const HABLA_DE_JOYERIA = /\b(joyer[ií]as?|joyas?|joyeros?|joyeras?|aretes?|topitos?)\b/i;
+export function rubroDeTexto(t: string): "ropa" | "pasteleria" | "belleza" | "joyeria" | undefined {
+  return HABLA_DE_JOYERIA.test(t) ? "joyeria" : HABLA_DE_ROPA.test(t) ? "ropa" : HABLA_DE_PASTELERIA.test(t) ? "pasteleria" : HABLA_DE_BELLEZA.test(t) ? "belleza" : undefined;
 }
 // El lugar del negocio según el rubro (nunca la tienda de frascos genérica).
-export const FONDO_DEL_RUBRO = { ropa: "tienda_ropa", pasteleria: "pasteleria", belleza: "tienda_belleza" } as const;
+export const FONDO_DEL_RUBRO = { ropa: "tienda_ropa", pasteleria: "pasteleria", belleza: "tienda_belleza", joyeria: "joyeria" } as const;
+const NOMBRE_DEL_RUBRO = { ropa: "ropa", pasteleria: "pastelería", belleza: "belleza o cosméticos", joyeria: "joyería" } as const;
 // Lo que justifica celebrar o aplaudir en la frase.
 // "meta" solo como objetivo ("tu meta"): "Meta" la empresa no justifica celebrar.
 export const JUSTIFICA_CELEBRAR = /(logr|gan[oóaé]|vend[ií]|vendes|vende\b|compr[aó]|éxito|exito|felic|celebr|aplau|lo hiciste|funcion[oó]|resultado|(?:tu|la|su|mi) meta\b|r[eé]cord|genial|incre[ií]ble|por fin|¡)/i;
@@ -188,7 +195,32 @@ export type OpcionesDeHistoria = { a: string; b: string };
 // personaje u objeto), y el celular solo cuando la frase habla de la pantalla.
 export const ISLAS_SUELTAS = ["billetera", "multitud", "reloj_cliente", "grafica"] as const;
 export const HABLA_DE_PANTALLA = /celular|tel[eé]fono|pantalla|feed|publicaci[oó]n|\bpost\b|anuncio|\bchat|mensaje|whats\s?app|instagram|facebook|\bmeta\b|\blikes?\b|me gusta|coraz[oó]n|comentari|historias|promocion|bot[oó]n|perfil|seguidor|redes|\bvideo|\breel|scroll|desliz|escrib|notificaci|s[ií]gue(nos|me)|\bseguir/i;
-export type ReglasPlan = { historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria; soloKit?: boolean; conProta?: boolean };
+// marca: el kit vestido con la marca (lugar principal). fuentesReales: lo
+// que el usuario y la marca escribieron (datos reales): el certificado
+// solo se muestra si la marca dice que lo entrega.
+export type ReglasPlan = { historial?: HuellaVisual[]; opcionesDeHistoria?: OpcionesDeHistoria; soloKit?: boolean; conProta?: boolean; marca?: VestidoMarca | null; fuentesReales?: string };
+
+// Objetos que afirman algo de la marca: solo si la marca lo escribió.
+export const MARCA_ENTREGA_CERTIFICADO = /certificad|certificaci/i;
+export function problemasDeDatosDeMarca(p: PlanIlustrado, reglas: ReglasPlan, escenas: { narracion: string }[]): string[] {
+  const problemas: string[] = [];
+  // Sin fuentes (revalidar un plan ya aprobado tras editar la voz) no se
+  // vuelve a revisar: el plan nuevo siempre se genera con ellas.
+  const fuentes = reglas.fuentesReales;
+  for (const c of p.composiciones ?? [])
+    for (const o of c.objetos)
+      if (o.tipo === "certificado" && fuentes !== undefined && !MARCA_ENTREGA_CERTIFICADO.test(fuentes)) problemas.push(`${c.id}: "${o.id}" (certificado) no va: la marca no escribió que entrega certificado (dato real); quítalo o usa un estuche`);
+  // El lugar principal de la marca: el negocio de la historia es el suyo,
+  // salvo que la voz nombre otro negocio (la voz manda).
+  const m = reglas.marca;
+  if (m) {
+    const rubro = rubroDeTexto(escenas.map((e) => e.narracion).join(" "));
+    const otroNegocio = rubro && FONDO_DEL_RUBRO[rubro] !== m.lugar;
+    if (!otroNegocio)
+      for (const c of p.composiciones ?? []) if (esLugarDeNegocio(c.fondo) && c.fondo !== m.lugar) problemas.push(`${c.id}: el negocio de la historia es el de la marca: usa "fondo": "${m.lugar}" (su lugar principal), no "${c.fondo}"`);
+  }
+  return problemas;
+}
 
 export function problemasSoloKit(p: PlanIlustrado, escenas: { id: string; narracion: string }[], registro: Registro, conProta: boolean, opcionesDeHistoria?: OpcionesDeHistoria): string[] {
   const problemas: string[] = [];
@@ -206,8 +238,8 @@ export function problemasSoloKit(p: PlanIlustrado, escenas: { id: string; narrac
   const rubro = rubroDeTexto(escenas.map((e) => e.narracion).join(" "));
   if (rubro) {
     const fondo = FONDO_DEL_RUBRO[rubro];
-    for (const c of p.composiciones ?? []) if (c.fondo === "tienda") problemas.push(`${c.id}: la historia es de ${rubro === "belleza" ? "belleza o cosméticos" : rubro}: el negocio va en "fondo": "${fondo}", no en la tienda de estantes con frascos`);
-    if ((p.composiciones ?? []).length && !(p.composiciones ?? []).some((c) => c.fondo === fondo)) problemas.push(`la historia es de ${rubro === "belleza" ? "belleza o cosméticos" : rubro}: al menos una composición con "fondo": "${fondo}" (el negocio de la protagonista)`);
+    for (const c of p.composiciones ?? []) if (c.fondo === "tienda") problemas.push(`${c.id}: la historia es de ${NOMBRE_DEL_RUBRO[rubro]}: el negocio va en "fondo": "${fondo}", no en la tienda de estantes con frascos`);
+    if ((p.composiciones ?? []).length && !(p.composiciones ?? []).some((c) => c.fondo === fondo)) problemas.push(`la historia es de ${NOMBRE_DEL_RUBRO[rubro]}: al menos una composición con "fondo": "${fondo}" (el negocio de la protagonista)`);
   }
   // Cada opción con su propia escena del kit: la protagonista haciendo esa
   // opción (no solo el celular), antes del cartel.
@@ -237,7 +269,7 @@ export function validarPlanIlustrado(plan: unknown, escenas: { id: string; narra
   const registro = crearRegistro(p.composiciones, "", { caminantes: caminantesDePlan(p) });
   const islaDe = islaEn(registro);
   const palabras = Object.fromEntries(escenas.map((e) => [e.id, contarPalabras(e.narracion)]));
-  const problemas = [...(parseado.data.composiciones ?? []).flatMap((c) => problemasComposicion(c)), ...problemasDelPlan(p, palabras, registro), ...problemasVariedad(p, opciones.historial ?? []), ...(opciones.soloKit ? problemasSoloKit(p, escenas, registro, opciones.conProta ?? false, opciones.opcionesDeHistoria) : [])];
+  const problemas = [...(parseado.data.composiciones ?? []).flatMap((c) => problemasComposicion(c)), ...problemasDelPlan(p, palabras, registro), ...problemasVariedad(p, opciones.historial ?? []), ...(opciones.soloKit ? problemasSoloKit(p, escenas, registro, opciones.conProta ?? false, opciones.opcionesDeHistoria) : []), ...problemasDeDatosDeMarca(p, opciones, escenas)];
 
   // El cartel de opciones solo lo pone el código (con sus textos en el plan).
   if (!p.opciones && p.frases.some((f) => f.acciones.some((a) => (ESCENAS_SOLO_CODIGO as readonly string[]).includes(a.escena)))) problemas.push(`la escena "opciones" no está disponible: usa las del catálogo`);

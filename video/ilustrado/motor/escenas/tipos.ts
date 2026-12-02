@@ -15,6 +15,9 @@ export type MarcaIlustrada = {
   colorMarca: string;
   colorSecundario: string;
   inicial: string;
+  // "Mi kit": el logo de la marca (local, ya precargado) en el perfil y la
+  // publicación; sin logo, la inicial.
+  logoUrl?: string | null;
   descripcionPerfil: string | null;
   chat: { cliente: string[]; respuesta: string };
 };

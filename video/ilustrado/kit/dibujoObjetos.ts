@@ -1,7 +1,7 @@
 // Fondos y objetos del kit como SVG (puro). Se convierten a PNG una vez al
 // precargar. Sin texto: los dibujos de la cartelera y el pizarrón son solo
 // formas.
-import { PAREDES, type MotivoDibujo, type Pared } from "./catalogoKit";
+import { hexPared, type ColorPared, type MotivoDibujo } from "./catalogoKit";
 import { estrella, oscurecer, type ParteSvg } from "./dibujoPersonaje";
 
 const svg = (ancho: number, alto: number, cuerpo: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${cuerpo}</svg>`;
@@ -19,10 +19,10 @@ export const COLOR_PISO = "#C99460";
 export const COLOR_LINEA_PISO = "#AE7A45";
 export const Y_LINEAS_PISO = [1110, 1210, 1340, 1500] as const;
 
-export function svgSalon(pared: Pared): ParteSvg {
+export function svgSalon(pared: ColorPared): ParteSvg {
   const { ancho, alto } = SALON;
   const { x0, x1, y0, y1 } = SALON.pared;
-  const color = PAREDES[pared];
+  const color = hexPared(pared);
   const s: string[] = [];
   // Pared (color plano: continúa sin costura en el entorno), zócalo y piso.
   s.push(`<rect x="0" y="0" width="${ancho}" height="${y1}" fill="${color}"/>`);

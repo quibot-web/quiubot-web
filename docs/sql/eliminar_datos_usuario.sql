@@ -51,6 +51,7 @@ select tabla, filas from (
   union all select 'productos', count(*) from productos, u where productos.user_id = u.id
   union all select 'personajes_marca', count(*) from personajes_marca, u where personajes_marca.user_id = u.id
   union all select 'elementos_faltantes_kit', count(*) from elementos_faltantes_kit, u where elementos_faltantes_kit.user_id = u.id
+  union all select 'kits_marca', count(*) from kits_marca, u where kits_marca.user_id = u.id
   union all select 'marcas', count(*) from marcas, u where lower(marcas.email) = u.email
   union all select 'campanas_publicadas', count(*) from campanas_publicadas, u where campanas_publicadas.user_id = u.id
   union all select 'campanas_snapshots', count(*) from campanas_snapshots, u where campanas_snapshots.user_id = u.id or campanas_snapshots.campana_id in (select id from campanas)
@@ -138,6 +139,8 @@ begin
   -- personajes después de las piezas que los usan (protagonista_id).
   delete from elementos_faltantes_kit where user_id = v_id;
   delete from personajes_marca where user_id = v_id;
+  -- "Mi kit" (kits_marca.sql; correrlo antes que este script).
+  delete from kits_marca where user_id = v_id;
   delete from campanas_publicadas where user_id = v_id;
   delete from metas where user_id = v_id;
   delete from conversaciones_meta where user_id = v_id;

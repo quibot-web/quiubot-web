@@ -2,6 +2,7 @@
 // qué acciones de qué escenas del catálogo dispara cada palabra. Puro.
 // En la fase 2 lo escribe la IA (con validación); en la fase 1 lo usa el
 // prototipo como dato fijo.
+import type { VestidoMarca } from "../kit/vestidoMarca";
 import type { Emocion } from "../efectos/emociones";
 import type { Variedad } from "../kit/variedad";
 import type { Elenco } from "../kit/elenco";
@@ -23,7 +24,7 @@ export type FrasePlan = { escena_id: string; acciones: AccionPlan[]; metafora?: 
 // escenario: lo que el código sabe de la historia por la narración (rubro,
 // si se habla de mensajes): cambia las fotos ilustradas, el botón del
 // anuncio y los mensajes del chat. Nunca lo escribe la IA.
-export type EscenarioPlan = { rubro?: "ropa" | "pasteleria" | "belleza"; mensajes?: boolean };
+export type EscenarioPlan = { rubro?: "ropa" | "pasteleria" | "belleza" | "joyeria"; mensajes?: boolean };
 // Ilustraciones por escena generadas con IA (fase 1, 30 nov 2026): una
 // imagen por frase, a pantalla completa ENCIMA del mundo del kit mientras
 // dura esa frase. Si una frase no tiene ilustración, se ve el kit de
@@ -47,7 +48,7 @@ export type FaltanteKit = { escena_id: string; elemento: string };
 // portada: lo que propone la IA para la portada (título de 3-5 palabras y
 // subtítulo de intriga del capítulo). Opcional: la portada se arma igual.
 export type PortadaPlan = { titulo?: string; subtitulo?: string };
-export type PlanIlustrado = { frases: FrasePlan[]; portada?: PortadaPlan; composiciones?: ComposicionKit[]; variedad?: Variedad; opciones?: OpcionesCartel; escenario?: EscenarioPlan; ilustracionesIA?: IlustracionIA[]; elenco?: Elenco; faltantes?: FaltanteKit[] };
+export type PlanIlustrado = { frases: FrasePlan[]; portada?: PortadaPlan; composiciones?: ComposicionKit[]; variedad?: Variedad; opciones?: OpcionesCartel; escenario?: EscenarioPlan; ilustracionesIA?: IlustracionIA[]; elenco?: Elenco; faltantes?: FaltanteKit[]; marca?: VestidoMarca };
 
 // Una acción ya con su cuadro global.
 export type Disparo = AccionPlan & { cuadro: number; frase: string; inicioFrase: number };

@@ -6,7 +6,9 @@
 import { COLORES_ROPA, PELOS, PIELES, ROPA_DE_TIPO, esAdulto, esMayor, type Accesorio, type ColorPelo, type ColorRopa, type Expresion, type Peinado, type Piel, type TipoPersonaje } from "./catalogoKit";
 import { proporciones, type FormaMano, type Proporciones } from "./poses";
 
-export type AspectoPersonaje = { tipo: TipoPersonaje; piel: Piel; pelo: ColorPelo; peinado: Peinado; ropa: ColorRopa; ropa2: ColorRopa; accesorio: Accesorio };
+// ropaHex: la blusa o camisa en un color fuera de la paleta (el uniforme de
+// la marca para quien atiende en su negocio).
+export type AspectoPersonaje = { tipo: TipoPersonaje; piel: Piel; pelo: ColorPelo; peinado: Peinado; ropa: ColorRopa; ropa2: ColorRopa; accesorio: Accesorio; ropaHex?: string };
 export type ParteSvg = { svg: string; ancho: number; alto: number; ancla: { x: number; y: number } };
 
 export function oscurecer(hex: string, k: number): string {
@@ -55,7 +57,7 @@ export function svgPierna(a: AspectoPersonaje, oscura: boolean): ParteSvg {
 export function svgCuerpo(a: AspectoPersonaje, conPiernas = true): ParteSvg {
   const p = proporciones(a.tipo);
   const piel = PIELES[a.piel];
-  const ropa = COLORES_ROPA[a.ropa];
+  const ropa = a.ropaHex ?? COLORES_ROPA[a.ropa];
   const ropa2 = COLORES_ROPA[a.ropa2];
   const { cx } = p;
   const t = p.torso;
@@ -324,7 +326,7 @@ export function svgBrazo(a: AspectoPersonaje): ParteSvg {
   const { largo, ancho } = p.brazo;
   const W = ancho + 8;
   const H = largo + ancho;
-  const ropa = a.tipo === "nina" ? COLORES_ROPA[a.ropa] : COLORES_ROPA[a.ropa];
+  const ropa = a.ropaHex ?? COLORES_ROPA[a.ropa];
   const piel = PIELES[a.piel];
   // Adultos: manga larga (vendedor y papá, manga corta); niños: manga corta.
   const manga = esAdulto(a.tipo) && a.tipo !== "vendedor" && a.tipo !== "vendedora" && a.tipo !== "papa" ? largo + ancho / 2 : largo * 0.5;

@@ -251,8 +251,9 @@ export function PantallaPerfil({ frame, d, marca, fotoUrl }: PropsEscena) {
   return (
     <div style={{ position: "absolute", inset: 0, background: "#fff", fontFamily: "Poppins, sans-serif", color: "#1c1c22" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 30, padding: `${ALTO_BARRA_FEED + 40}px 36px 30px` }}>
-        <div style={{ width: 200, height: 200, borderRadius: "50%", flexShrink: 0, background: `linear-gradient(145deg, ${marca.colorMarca}, ${marca.colorSecundario})`, display: "flex", alignItems: "center", justifyContent: "center", color: colorTextoSobre(marca.colorMarca), fontSize: 100, fontWeight: 900 }}>
-          {marca.inicial}
+        <div style={{ width: 200, height: 200, borderRadius: "50%", flexShrink: 0, background: marca.logoUrl ? "#fff" : `linear-gradient(145deg, ${marca.colorMarca}, ${marca.colorSecundario})`, border: marca.logoUrl ? `6px solid ${marca.colorMarca}` : undefined, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", color: colorTextoSobre(marca.colorMarca), fontSize: 100, fontWeight: 900 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- dibujo del video; precargada en ReelIlustrado */}
+          {marca.logoUrl ? <img src={marca.logoUrl} alt="" crossOrigin="anonymous" style={{ width: "78%", height: "78%", objectFit: "contain" }} /> : marca.inicial}
         </div>
         <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.25, minWidth: 0 }}>
           <span style={{ fontSize: 36, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden" }}>{marca.nombreTienda}</span>
@@ -308,7 +309,10 @@ export function PantallaPublicacion({ frame, fps, d, marca, fotoUrl, fotoPrendas
         <span style={{ fontSize: 32, fontWeight: 700 }}>Publicaciones</span>
       </div>
       <div style={{ height: 96, display: "flex", alignItems: "center", gap: 18, padding: "0 26px" }}>
-        <div style={{ width: 64, height: 64, borderRadius: "50%", background: marca.colorMarca, color: colorTextoSobre(marca.colorMarca), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30, fontWeight: 800 }}>{marca.inicial}</div>
+        <div style={{ width: 64, height: 64, borderRadius: "50%", background: marca.logoUrl ? "#fff" : marca.colorMarca, border: marca.logoUrl ? `3px solid ${marca.colorMarca}` : undefined, overflow: "hidden", color: colorTextoSobre(marca.colorMarca), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30, fontWeight: 800 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- dibujo del video; precargada en ReelIlustrado */}
+          {marca.logoUrl ? <img src={marca.logoUrl} alt="" crossOrigin="anonymous" style={{ width: "80%", height: "80%", objectFit: "contain" }} /> : marca.inicial}
+        </div>
         <span style={{ fontSize: 28, fontWeight: 700 }}>{marca.nombreTienda}</span>
       </div>
       <div style={{ position: "relative", height: ALTO_FOTO_PUBLICACION, overflow: "hidden", background: "#eee" }}>

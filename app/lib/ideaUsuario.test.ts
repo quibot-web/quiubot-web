@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIMITE_IDEA, clasificarIdea, detectarDatosInventados, proponerSerie, puntosDeLaIdea, verificarIdeaRespetada } from "./ideaUsuario";
+import { LIMITE_IDEA, clasificarIdea, detectarDatosInventados, detectarMaterialesInventados, proponerSerie, puntosDeLaIdea, verificarIdeaRespetada } from "./ideaUsuario";
 import { CrearPiezaManualSchema } from "./contenido";
 
 const IDEA_TALLAS = `Mucha gente compra la talla equivocada por internet.
@@ -131,3 +131,30 @@ describe("concepto mencionado vs dato concreto", () => {
   });
 });
 
+
+// Joyería (2 dic 2026): la IA no afirma kilataje, material, piedras ni
+// certificado que la marca no haya escrito.
+describe("joyería: kilataje, material y certificado solo si la marca los escribió", () => {
+  const marcaOro = "Joyas en oro 18 k con esmeraldas naturales. Envío a todo el país. Garantía de por vida del material.";
+  it("lo que la marca escribió pasa (con otra forma de escribirlo)", () => {
+    expect(detectarDatosInventados(["Sus topos son de oro de 18 kilates", "con esmeraldas naturales"], marcaOro)).toEqual([]);
+    expect(detectarMaterialesInventados(["Oro 18K, de verdad"], marcaOro)).toEqual([]);
+  });
+  it("otro kilataje, otro material o una piedra que la marca no vende se rechazan", () => {
+    const p = detectarDatosInventados(["Anillo en oro de 24k", "con diamantes", "y baño de oro rosa"], marcaOro).join(" ");
+    expect(p).toMatch(/24k.*kilataje/);
+    expect(p).toMatch(/diamante/);
+    expect(p).toMatch(/laminado o enchapado/);
+  });
+  it("el certificado solo si la marca dice que lo entrega", () => {
+    expect(detectarMaterialesInventados(["Y te llevas el certificado de tu joya"], marcaOro).join(" ")).toMatch(/certificado/);
+    expect(detectarMaterialesInventados(["Y te llevas el certificado de tu joya"], `${marcaOro} Cada joya va con su certificado.`)).toEqual([]);
+  });
+  it("sin datos de joyería, ni oro ni piedras (pero las frases hechas pasan)", () => {
+    const pasteleria = "Tortas por encargo. Envío en Medellín.";
+    expect(detectarMaterialesInventados(["Mamá guardaba un anillo de oro"], pasteleria).join(" ")).toMatch(/oro/);
+    expect(detectarMaterialesInventados(["Esa es la regla de oro: responde rápido", "Tu tiempo vale oro", "Tenía una oportunidad de oro"], pasteleria)).toEqual([]);
+    // "plata" sola es dinero en Colombia, y "10k" son seguidores: ni material ni kilataje.
+    expect(detectarMaterialesInventados(["No le alcanzaba la plata", "Llegó a 10k seguidores"], pasteleria)).toEqual([]);
+  });
+});

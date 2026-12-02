@@ -47,7 +47,7 @@ export const DURACION_VIAJE = 20;
 // semilla: varía lo que la IA no fija en el kit (ropa, piel, peinado,
 // pared), así dos reels no se ven iguales.
 export function prepararReel(tiempos: TiemposIlustrado, plan: PlanIlustrado, fps: number, semilla = ""): ReelPreparado {
-  const registro = crearRegistro(plan.composiciones ?? [], semilla, { variedad: plan.variedad, caminantes: caminantesDePlan(plan) });
+  const registro = crearRegistro(plan.composiciones ?? [], semilla, { variedad: plan.variedad, caminantes: caminantesDePlan(plan), marca: plan.marca });
   const linea = construirLineaDeTiempo(tiempos, fps);
   const disparos = resolverDisparos(plan, linea);
   const recorrido = construirRecorrido(disparos, registro);

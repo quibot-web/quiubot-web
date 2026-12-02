@@ -3,7 +3,7 @@
 // (colores planos, un lado más oscuro, sin texto ni cifras: los billetes
 // son solo formas). Mismo tamaño de lugar que el salón: casillas, puertas y
 // cámara valen igual.
-import { PAREDES, type Fondo, type Pared } from "./catalogoKit";
+import { hexPared, type ColorPared, type Fondo } from "./catalogoKit";
 import { aclarar, oscurecer, type ParteSvg } from "./dibujoPersonaje";
 import { SALON } from "./dibujoObjetos";
 
@@ -70,7 +70,7 @@ function frascosBelleza(s: string[], x0: number, x1: number, yBase: number, semi
   }
 }
 
-function puertaVidrio(s: string[], x: number, ancho: number, colorMarco: string) {
+export function puertaVidrio(s: string[], x: number, ancho: number, colorMarco: string) {
   const y = 300;
   s.push(`<rect x="${x - 18}" y="${y - 18}" width="${ancho + 36}" height="${Y_PARED - y + 18}" rx="8" fill="${colorMarco}"/>`);
   s.push(`<rect x="${x}" y="${y}" width="${ancho}" height="${Y_PARED - y}" fill="#BFE3F2"/>`);
@@ -88,18 +88,19 @@ function pisoAjedrez(s: string[], a: string, b: string) {
 }
 
 // Lámpara colgante (la pantalla; la luz de noche la pone la capa de noche).
-function lamparaColgante(x: number, largo: number, color: string): string {
+export function lamparaColgante(x: number, largo: number, color: string): string {
   return `<rect x="${x - 3}" y="0" width="6" height="${largo}" fill="#5E5A66"/><path d="M${x - 70} ${largo + 70} q0 -70 70 -70 q70 0 70 70 z" fill="${color}"/><rect x="${x - 70}" y="${largo + 64}" width="140" height="10" rx="5" fill="${oscurecer(color, 0.2)}"/><ellipse cx="${x}" cy="${largo + 76}" rx="26" ry="12" fill="#FFF4D6"/>`;
 }
 // Dónde están las lámparas de cada lugar (la capa de noche las enciende).
 export const LAMPARAS: Partial<Record<Fondo, { x: number; y: number }[]>> = {
   pasteleria: [{ x: 760, y: 216 }, { x: 1160, y: 216 }, { x: 1560, y: 216 }],
   tienda_belleza: [{ x: 900, y: 186 }, { x: 1500, y: 186 }],
+  joyeria: [{ x: 680, y: 196 }, { x: 1520, y: 196 }],
 };
 
 // ---------- Pastelería (por dentro) ----------
-export function svgPasteleria(pared: Pared): ParteSvg {
-  const c = PAREDES[pared];
+export function svgPasteleria(pared: ColorPared): ParteSvg {
+  const c = hexPared(pared);
   const s: string[] = [];
   s.push(`<rect x="0" y="0" width="${W}" height="${Y_PARED}" fill="${c}"/>`);
   // Enchape de baldosas abajo (blanco y rosado) y su remate.
@@ -134,8 +135,8 @@ export function svgPasteleria(pared: Pared): ParteSvg {
 }
 
 // ---------- Tienda de belleza (por dentro) ----------
-export function svgTiendaBelleza(pared: Pared): ParteSvg {
-  const c = PAREDES[pared];
+export function svgTiendaBelleza(pared: ColorPared): ParteSvg {
+  const c = hexPared(pared);
   const s: string[] = [];
   s.push(`<rect x="0" y="0" width="${W}" height="${Y_PARED}" fill="${c}"/>`);
   s.push(`<rect x="0" y="${Y_PARED - 110}" width="${W}" height="110" fill="${oscurecer(c, 0.08)}"/>`);
@@ -404,8 +405,8 @@ export const CAPA_NOCHE = { x: -700, y: -1500, ancho: 3600, alto: 4300 } as cons
 // al piso, un softbox y una cámara en trípode a la izquierda, un aro de luz
 // y una planta a la derecha. Sin puerta: se entra y se sale por el costado.
 export const PUERTA_ESTUDIO = 2120;
-export function svgEstudio(pared: Pared): ParteSvg {
-  const c = PAREDES[pared];
+export function svgEstudio(pared: ColorPared): ParteSvg {
+  const c = hexPared(pared);
   const s: string[] = [];
   const defs = `<radialGradient id="luzEstudio" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>`;
   s.push(`<rect x="0" y="0" width="${W}" height="${Y_PARED}" fill="${c}"/>`);
